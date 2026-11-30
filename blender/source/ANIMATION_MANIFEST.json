@@ -1,0 +1,297 @@
+{
+  "fps": 30,
+  "actions": [
+    {
+      "name": "Arm Raise",
+      "start": 1,
+      "end": 42,
+      "duration_seconds": 1.3666666666666667,
+      "loop": false,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Flight Preparation",
+      "start": 1,
+      "end": 34,
+      "duration_seconds": 1.1,
+      "loop": false,
+      "category": "TAKEOFF",
+      "motion": "In place / local stabilization",
+      "events": [
+        {
+          "name": "Thrusters ready",
+          "frame": 34,
+          "seconds": 1.1
+        }
+      ]
+    },
+    {
+      "name": "Flight Takeoff",
+      "start": 1,
+      "end": 54,
+      "duration_seconds": 1.7666666666666666,
+      "loop": false,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Forward Flight",
+      "start": 1,
+      "end": 52,
+      "duration_seconds": 1.7,
+      "loop": true,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Hover",
+      "start": 1,
+      "end": 60,
+      "duration_seconds": 1.9666666666666666,
+      "loop": true,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Hover Stabilization",
+      "start": 1,
+      "end": 51,
+      "duration_seconds": 1.6666666666666667,
+      "loop": true,
+      "category": "HOVER",
+      "motion": "In place / local stabilization",
+      "events": []
+    },
+    {
+      "name": "Hover to Forward Flight",
+      "start": 1,
+      "end": 42,
+      "duration_seconds": 1.3666666666666667,
+      "loop": false,
+      "category": "FLIGHT",
+      "motion": "In place / local stabilization",
+      "events": [
+        {
+          "name": "Forward thrust",
+          "frame": 18,
+          "seconds": 0.5666666666666667
+        }
+      ]
+    },
+    {
+      "name": "Idle",
+      "start": 1,
+      "end": 72,
+      "duration_seconds": 2.3666666666666667,
+      "loop": true,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Landing",
+      "start": 1,
+      "end": 54,
+      "duration_seconds": 1.7666666666666666,
+      "loop": false,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Rapid Takeoff",
+      "start": 1,
+      "end": 31,
+      "duration_seconds": 1.0,
+      "loop": false,
+      "category": "TAKEOFF",
+      "motion": "Vertical root motion",
+      "events": [
+        {
+          "name": "Thruster activation",
+          "frame": 9,
+          "seconds": 0.26666666666666666
+        },
+        {
+          "name": "Takeoff",
+          "frame": 11,
+          "seconds": 0.3333333333333333
+        }
+      ]
+    },
+    {
+      "name": "Reference - Pitch and Bank",
+      "start": 1,
+      "end": 60,
+      "duration_seconds": 1.9666666666666666,
+      "loop": false,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Reference - Stabilized Takeoff",
+      "start": 1,
+      "end": 58,
+      "duration_seconds": 1.9,
+      "loop": false,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Repulsor Dual",
+      "start": 1,
+      "end": 48,
+      "duration_seconds": 1.5666666666666667,
+      "loop": false,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Repulsor Left",
+      "start": 1,
+      "end": 42,
+      "duration_seconds": 1.3666666666666667,
+      "loop": false,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Repulsor Right",
+      "start": 1,
+      "end": 42,
+      "duration_seconds": 1.3666666666666667,
+      "loop": false,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Run",
+      "start": 1,
+      "end": 24,
+      "duration_seconds": 0.7666666666666667,
+      "loop": true,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Soft Vertical Landing",
+      "start": 1,
+      "end": 59,
+      "duration_seconds": 1.9333333333333333,
+      "loop": false,
+      "category": "LANDING",
+      "motion": "Vertical root motion",
+      "events": [
+        {
+          "name": "Landing contact",
+          "frame": 29,
+          "seconds": 0.9333333333333333
+        },
+        {
+          "name": "Recovery complete",
+          "frame": 59,
+          "seconds": 1.9333333333333333
+        }
+      ]
+    },
+    {
+      "name": "Walk",
+      "start": 1,
+      "end": 32,
+      "duration_seconds": 1.0333333333333334,
+      "loop": true,
+      "category": "Legacy",
+      "motion": "Unclassified legacy",
+      "events": []
+    },
+    {
+      "name": "Chest Reactor Attack",
+      "start": 1,
+      "end": 57,
+      "duration_seconds": 1.8666666666666667,
+      "loop": false,
+      "category": "COMBAT",
+      "motion": "In place",
+      "events": [
+        {
+          "name": "Reactor charge",
+          "frame": 11,
+          "seconds": 0.3333333333333333
+        },
+        {
+          "name": "Reactor release",
+          "frame": 28,
+          "seconds": 0.9
+        },
+        {
+          "name": "Recovery complete",
+          "frame": 57,
+          "seconds": 1.8666666666666667
+        }
+      ]
+    },
+    {
+      "name": "Forearm Missile Cue",
+      "start": 1,
+      "end": 54,
+      "duration_seconds": 1.7666666666666666,
+      "loop": false,
+      "category": "COMBAT",
+      "motion": "In place",
+      "events": [
+        {
+          "name": "Forearm panel cue",
+          "frame": 21,
+          "seconds": 0.6666666666666666
+        },
+        {
+          "name": "Launch cue",
+          "frame": 27,
+          "seconds": 0.8666666666666667
+        },
+        {
+          "name": "Recovery complete",
+          "frame": 54,
+          "seconds": 1.7666666666666666
+        }
+      ]
+    },
+    {
+      "name": "Armored Stagger and Brace",
+      "start": 1,
+      "end": 49,
+      "duration_seconds": 1.6,
+      "loop": false,
+      "category": "COMBAT",
+      "motion": "In place",
+      "events": [
+        {
+          "name": "Impact",
+          "frame": 7,
+          "seconds": 0.2
+        },
+        {
+          "name": "Brace",
+          "frame": 21,
+          "seconds": 0.6666666666666666
+        },
+        {
+          "name": "Recovery complete",
+          "frame": 49,
+          "seconds": 1.6
+        }
+      ]
+    }
+  ]
+}
