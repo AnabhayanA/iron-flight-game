@@ -1,5 +1,5 @@
-# Iron Flight — Review 1 project plan
-Updated November 29, 2026. This is a proposed plan, not a claim of completed implementation.
+# Iron Flight — Review 2 Creative SPEC
+Updated November 30, 2026. This is a proposed plan, not a claim of completed implementation.
 
 ## Scope and audience
 Compare a fitness tracker (simpler CRUD, low graphics cost, workout history) with Iron Flight (interactive 3D mission, higher performance risk, mission history). Choose Iron Flight because the existing prototype reduces startup work and demonstrates interactive programming. Audience: casual browser gamers, including keyboard and phone users. MVP: one short training mission, not a massive city, multiplayer, cinematic campaign or additional armor suits.
@@ -44,3 +44,6 @@ Local: npm run check, then planned node --test and Playwright after implementati
 
 ## Peer review
 Ask a real classmate to open a source or try a story. Record feedback in GitHub issue, respond with act/investigate/defer/decline and rationale, link accepted changes and checks, request retest before closure. Start with one working mission and use feedback to prioritize next work.
+
+## Review 2 decision and feedback status
+AI suggests five small stories: sign in, complete one training mission, save one result, read private history, update display name. Proposed owner decision for confirmation: retain the existing ground-first Iron Flight game and limit this checkpoint to one mission; defer additional combat, city expansion and multiplayer. The owner must confirm this scope. [Classmate review issue](https://github.com/AnabhayanA/iron-flight-game/issues/1) is the existing feedback location; actual feedback and feedback-driven revision are pending. Revision made for this checkpoint: clarify account journey, server boundaries and planned acceptance checks. This is not a peer-driven revision.
