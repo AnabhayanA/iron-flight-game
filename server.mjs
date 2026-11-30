@@ -4,6 +4,9 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 const files = {
   '/': ['index.html', 'text/html'],
   '/game.js': ['game.js', 'text/javascript'],
+  '/midtown.glb': ['blender/exports/midtown.glb', 'model/gltf-binary'],
+  '/midtown-collision.json': ['blender/exports/midtown-collision.json', 'application/json'],
+  '/nyc-data': ['blender/exports/NYC-DATA.md', 'text/plain; charset=utf-8'],
   '/armor.glb': ['blender/exports/iron-man-mark3-v004.glb', 'model/gltf-binary'],
   '/three/three.module.js': ['node_modules/three/build/three.module.js', 'text/javascript'],
   '/three/three.core.js': ['node_modules/three/build/three.core.js', 'text/javascript'],
@@ -24,4 +27,7 @@ createServer((request, response) => {
     'Content-Length': statSync(file).size,
   });
   createReadStream(file).pipe(response);
-}).listen(3000, '127.0.0.1', () => console.log('Iron Flight running at http://localhost:3000'));
+}).listen(Number(process.env.PORT || 3000), '127.0.0.1', function () {
+  console.log('Iron Flight running at http://localhost:' + this.address().port);
+});
+
