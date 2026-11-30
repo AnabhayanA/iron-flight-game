@@ -34,4 +34,5 @@ The editable suit is `blender/source/iron-man-mark3-v004.blend`. To load the opt
 blender blender/source/iron-man-mark3-v004.blend --python blender/source/active_suit_controls.py
 ```
 
-To run the existing browser prototype, install Node.js and run `npm ci` and `npm start`, then open **http://localhost:3000**. The prototype loads the checked-in V004 GLB. Midtown, Blender-only VFX, and the city LOD controls are reviewed in Blender. See [NYC data and attribution](blender/source/NYC-DATA.md) and [active suit notes](blender/source/ACTIVE_SUIT.md).
+To run the existing browser prototype, install Node.js and run `npm ci` and `npm start`, then open **http://localhost:3000**. The prototype loads the checked-in V004 GLB. Midtown is the default playable district. Add ?arena=1 to the local URL for the practice arena. The Blender-only effects and city LOD controls are reviewed in Blender. See [NYC data and attribution](blender/source/NYC-DATA.md) and [active suit notes](blender/source/ACTIVE_SUIT.md).
+
