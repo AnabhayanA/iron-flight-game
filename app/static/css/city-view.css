@@ -1,0 +1,20 @@
+.game-view{margin:0;overflow:hidden;color:#e8edf5;background:#0c151e;font:15px system-ui,sans-serif}
+.game-view [hidden]{display:none!important}
+#city-arena{position:fixed;inset:0;overflow:hidden}
+#city{width:100%;height:100%;aspect-ratio:auto;touch-action:none;cursor:grab;background:#aabcc8}
+.hud-view{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:flex-start;padding:clamp(12px,3vw,28px);background:linear-gradient(#081420a6,transparent);pointer-events:none}
+.hud-view button{pointer-events:auto}
+.hud-view p{margin:0 0 4px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+.hud-view progress{display:block;width:86px;height:5px;margin-top:7px;accent-color:#a9cddd}
+#city-flight-readout,#city-hint,#midtown-credit{position:absolute;text-shadow:0 1px 6px #121924}
+#city-flight-readout{left:20px;bottom:68px;display:flex;gap:15px;font-variant-numeric:tabular-nums}
+#city-hint{left:20px;bottom:24px;font-size:.78rem;margin:0;max-width:85%}
+#midtown-credit{right:8px;bottom:5px;color:white;background:#081420bd;padding:2px 5px;font-size:.64rem}
+#midtown-credit a{color:inherit}
+#city-menu{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:#08131cc4;padding:12px}
+.pause-panel{width:min(100%,400px);max-height:100%;overflow:auto;background:#152532;border:1px solid #638299;padding:24px;box-shadow:0 16px 70px #0007}
+.pause-panel h1{font:700 1.8rem system-ui;color:white;margin:0 0 18px;text-shadow:none}
+.pause-panel label{display:flex;justify-content:space-between;align-items:center;margin:13px 0;gap:8px}
+.game-action,.pause-panel select{color:#eef5ff;background:#263a49;border:1px solid #638299;border-radius:4px;padding:7px 10px;text-decoration:none;font:inherit;cursor:pointer}
+.pause-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#city-perf{display:block;color:#b6ccdc;margin-top:8px;font-size:.75rem}

@@ -28,3 +28,12 @@ tmp/
 temp/
 
 node_modules/
+
+# Generated Pages export and Flask local data
+/build/
+instance/
+*.db
+*.sqlite
+*.sqlite3
+.coverage
+htmlcov/

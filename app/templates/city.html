@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D City Exploration | Iron Flight</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/city-view.css') }}">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/",
+        "rapier": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.3/rapier.mjs"
+      }
+    }
+  </script>
+</head>
+<body class="game-view">
+  <main id="city-arena" aria-busy="true">
+    <canvas id="city" tabindex="0" aria-label="Third-person city exploration"></canvas>
+    <header class="hud-view">
+      <div><p id="city-location">Iron Flight</p><span id="city-status" role="status">Loading city and armor…</span>
+      <progress aria-label="Armor integrity" value="100" max="100"></progress></div>
+      <button class="game-action" id="city-pause" type="button" disabled>Pause</button>
+    </header>
+    <div id="city-flight-readout" hidden><span id="city-altitude"></span><span id="city-speed"></span></div>
+    <p id="city-hint">WASD move · Drag to look · F take off · Q suit ready</p>
+    <aside id="midtown-credit" hidden><a href="https://data.cityofnewyork.us/d/5zhs-2jue">NYC Open Data</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="{{ url_for('static', filename='midtown/district.json') }}">Data</a></aside>
+    <section id="city-menu" hidden aria-label="Pause menu">
+      <div class="pause-panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <h1 id="pause-title">Paused</h1>
+        <div class="pause-actions"><button class="game-action" id="city-resume" type="button">Resume</button><button class="game-action" id="city-fullscreen" type="button" disabled>Fullscreen</button></div>
+        <label>Graphics <select id="city-quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+        <label>Camera distance <input id="city-distance" type="range" min="0.8" max="1.6" step="0.05" value="1"></label>
+        <label>Mouse sensitivity <input id="city-sensitivity" type="range" min="0.35" max="2.2" step="0.05" value="1" disabled></label>
+        <nav class="pause-actions" aria-label="Game navigation">
+          <a class="game-action" href="{{ url_for('city_flight') }}?district=midtown">Midtown</a>
+          <a class="game-action" href="{{ url_for('city_flight') }}">Original city</a>
+          <a class="game-action" href="{{ url_for('home') }}">Mode select</a>
+        </nav>
+        <details><summary>Debug</summary>
+        <label>Armor <select id="city-suit">
+          {% for id, label, file in suits %}
+          <option value="{{ id }}" data-url="{{ url_for('static', filename='models/' + file) }}"{% if id == default_suit %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select></label>
+        <label>Helmet exhibit <select id="city-helmet">
+          <option value="">None</option>
+          {% for id, label, file in helmets %}
+          <option value="{{ id }}" data-url="{{ url_for('static', filename='models/' + file) }}">{{ label }}</option>
+          {% endfor %}
+        </select></label>
+
+          <output id="city-perf"></output>
+        </details>
+      </div>
+    </section>
+  </main>
+  <script type="module">
+    const url = new URL(location.href);
+    const midtown = url.searchParams.get("district") === "midtown";
+    document.getElementById("midtown-credit").hidden = !midtown;
+    if (midtown) document.getElementById("city-location").textContent = "Midtown · New York";
+    const suit = document.getElementById("city-suit");
+    const helmet = document.getElementById("city-helmet");
+    const defaultSuit = midtown ? "mark-iii" : "{{ default_suit }}";
+    suit.value = defaultSuit;
+    for (const [key, select] of [["suit", suit], ["helmet", helmet]]) {
+      const saved = url.searchParams.get(key);
+      if (Array.from(select.options).some(option => option.value === saved)) select.value = saved;
+      select.addEventListener("change", () => {
+        if (select.value && select.value !== defaultSuit) url.searchParams.set(key, select.value);
+        else url.searchParams.delete(key);
+        location.assign(url.href);
+      });
+    }
+    import("{{ url_for('static', filename='js/city-flight.js') }}")
+      .then(({ startCityFlight }) => startCityFlight(
+        suit.selectedOptions[0].dataset.url,
+        helmet.selectedOptions[0].dataset.url,
+        midtown ? "{{ url_for('static', filename='midtown/district.json') }}" : null
+      ))
+      .catch(error => {
+        document.getElementById("city-status").textContent =
+          "City Exploration could not load. Try another armor build or check WebGL and your network connection.";
+        console.error(error);
+      });
+  </script>
+</body>
+</html>
