@@ -5,6 +5,15 @@ const PHASES = [
   [26, 29, 1, "left", "green"], [29, 31, 1, "left", "yellow"]
 ];
 
+export function signalPlacement(junction, approach) {
+  const setback = approach.width / 2 + 1.2;
+  return {
+    x: junction.x + approach.dz * setback + approach.dx * 4.2,
+    z: junction.z - approach.dx * setback + approach.dz * 4.2,
+    heading: Math.atan2(approach.dx, approach.dz),
+  };
+}
+
 export function createMidtownSignals(chunks) {
   const junctions = new Map();
   function add(x, z, ex, ez, width) {

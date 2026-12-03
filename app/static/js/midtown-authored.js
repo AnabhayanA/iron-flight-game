@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createMidtownTraffic } from "./midtown-traffic.js";
-import { createMidtownSignals } from "./midtown-signals.js";
+import { createMidtownSignals, signalPlacement } from "./midtown-signals.js";
 import { addBryantRoofDetails } from "./midtown-rooftops.js";
+import { createBryantTrees, replaceBryantCanopies } from "./midtown-trees.js";
 import { createMidtownPedestrians } from "./midtown-pedestrians.js";
 
 const ORIGIN_X = -27.3;
@@ -73,10 +74,7 @@ function makeSignals(scene, signals) {
     for (const mesh of [poles, boxes, lenses, turnLenses, pedestrianLenses]) mesh.count = selected.length;
     selected.forEach(({item}, index) => {
       const approach = item.approaches[0];
-      const heading = Math.atan2(approach.dx, approach.dz);
-      const offset = item.width / 2 + 1.2;
-      const x = item.x + Math.cos(heading) * offset + Math.sin(heading) * 4.2;
-      const z = item.z - Math.sin(heading) * offset + Math.cos(heading) * 4.2;
+      const { x, z, heading } = signalPlacement(item, approach);
       const state = signals.indication(item, approach.dx, approach.dz);
       const turn = signals.indication(item, approach.dx, approach.dz, "left");
       const lamp = { red: 0xe84639, yellow: 0xffbb35, green: 0x4abe79 };
@@ -95,41 +93,42 @@ function makeSignals(scene, signals) {
       turnLenses.setColorAt(index,color.setHex(lamp[turn]));
       pedestrianLenses.setColorAt(index,color.setHex(signals.pedestrian(item) ? 0xe6f9e6 : 0xe95b34));
     });
-    for (const mesh of [poles, boxes, lenses]) mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of [poles, boxes, lenses, turnLenses, pedestrianLenses]) mesh.instanceMatrix.needsUpdate = true;
     for (const mesh of [lenses, turnLenses, pedestrianLenses]) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   };
 }
 
-export async function loadAuthoredMidtown(scene, dataUrl, renderer) {
+export async function loadAuthoredMidtown(scene, dataUrl, renderer, progress = () => {}) {
   const url = new URL(dataUrl, location.href);
   const getJSON = async input => {
     const response = await fetch(input);
     if (!response.ok) throw new Error("Midtown data unavailable: " + response.status);
     return response.json();
   };
-  const [{ scene: district }, shapes, osm] = await Promise.all([
-    new GLTFLoader().loadAsync(new URL("authored.glb", url).href),
-    getJSON(new URL("authored-collision.json", url)),
-    getJSON(url)
-  ]);
   const textureLoader = new THREE.TextureLoader();
-  const brickMaps = await Promise.all(["diff", "nor_gl", "rough"].map(name =>
-    textureLoader.loadAsync(new URL("brick-" + name + ".jpg", url).href)
-  )).then(([albedo, normal, roughness]) => {
-    albedo.colorSpace = THREE.SRGBColorSpace;
-    for (const texture of [albedo, normal, roughness]) {
-      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-    }
-    return { albedo, normal, roughness };
-  }).catch(error => {
-    console.warn("Masonry detail unavailable", error);
-    return null;
-  });
+  const [{ scene: district }, shapes, osm, brickMaps] = await Promise.all([
+    new GLTFLoader().loadAsync(new URL("authored.glb", url).href, event => {
+      if (event.lengthComputable) progress("city", 0.95 * event.loaded / event.total);
+    }).then(asset => { progress("city", 1); return asset; }),
+    getJSON(new URL("authored-collision.json", url)).then(data => { progress("collision", 1); return data; }),
+    getJSON(url).then(data => { progress("streets", 1); return data; }),
+    Promise.all(["diff", "nor_gl", "rough"].map(name =>
+      textureLoader.loadAsync(new URL("brick-" + name + ".jpg", url).href)
+        .then(texture => { progress(name, 1); return texture; })
+    )).then(([albedo, normal, roughness]) => {
+      albedo.colorSpace = THREE.SRGBColorSpace;
+      for (const texture of [albedo, normal, roughness]) {
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      }
+      return { albedo, normal, roughness };
+    })
+  ]);
   district.position.set(ORIGIN_X, 0, ORIGIN_Z);
   district.updateMatrixWorld(true);
+  const trees = createBryantTrees(scene, replaceBryantCanopies(district));
   const meshes = [];
   const position = new THREE.Vector3();
   const point = new THREE.Vector3();
@@ -230,20 +229,33 @@ export async function loadAuthoredMidtown(scene, dataUrl, renderer) {
   const signals = createMidtownSignals(osm.chunks);
   const traffic = createMidtownTraffic(scene, osm.chunks, signals);
   const drawSignals = makeSignals(scene, signals);
-  const pedestrians = createMidtownPedestrians(scene, signals);
+  const pedestrians = createMidtownPedestrians(scene, signals, trees.roots);
   const active = new Set();
   let lastX = Infinity, lastZ = Infinity, lastY = Infinity;
   let range = 610;
+  let crowd = "medium", planting = "medium";
+  let wasAirborne = false;
   return {
     edge: 730, heading: -0.50, spawn: new THREE.Vector3(osm.spawn[0], 0.17, osm.spawn[1]),
     setRange(value) {
       range = value;
       lastX = Infinity;
     },
-    animate(dt, player) {
+    alertPedestrians(position) { pedestrians.alert(position); },
+    get activePedestrians() { return pedestrians.active; },
+    setDensity(nextCrowd, nextPlanting) {
+      crowd = nextCrowd;
+      planting = nextPlanting;
+      lastX = Infinity;
+    },
+    animate(dt, player, physics, camera) {
       signals.advance(dt);
-      pedestrians(dt, player);
+      const airborne = physics.flying || !physics.grounded;
+      const landed = wasAirborne && !airborne;
+      wasAirborne = airborne;
       traffic.update(dt, player);
+      pedestrians.update(dt, player, { density: crowd, vehicleAt: traffic.vehicleAt, trace: physics.trace, landed, camera });
+      trees.animate(dt);
       drawSignals(dt, player);
     },
     update(player, physics) {
@@ -251,6 +263,7 @@ export async function loadAuthoredMidtown(scene, dataUrl, renderer) {
       lastX = player.x; lastZ = player.z; lastY = player.y;
       position.set(player.x, 0, player.z);
       updateRoofs(player);
+      trees.update(player, planting);
       for (const sign of signs.children) sign.visible = sign.position.distanceTo(player) < 195;
       for (const { object, bounds } of meshes) {
         bounds.clampPoint(position, point);

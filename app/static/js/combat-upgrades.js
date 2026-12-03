@@ -146,6 +146,7 @@
 
     systems.energy -= 40;
     systems.beam = 1.35;
+    window.ironMan.attack("chest");
     systems.beamCooldown = 6;
     systems.beamDamageTimer = 0;
 
@@ -183,6 +184,7 @@
     });
 
     hero.flash = .22;
+    window.ironMan.attack("right");
     hero.recoil = 1;
 
     spark(x, y, "#f5dc9b", 25);

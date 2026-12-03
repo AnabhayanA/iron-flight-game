@@ -9,14 +9,15 @@ def test_midtown_route_and_geographic_data():
     client = create_app().test_client()
     page = client.get("/city?district=midtown")
     assert page.status_code == 200
-    assert b"mark-iii" in page.data
+    assert b'id="city-suit"' not in page.data
+    assert b"../models/mark3-v004/iron-man-mark3-v004.glb" in client.get("/static/js/iron-man.js").data
     for control in (b'id="city-pause"', b'id="city-quality"', b'id="city-distance"'):
         assert control in page.data
     glb = client.get("/static/midtown/authored.glb", headers={"Range": "bytes=0-3"})
     assert glb.status_code == 206 and glb.data == b"glTF"
     assert len(client.get("/static/midtown/authored-collision.json").get_json()) > 500
     assert b"OpenStreetMap contributors" in page.data
-    assert b"?district=midtown" in client.get("/").data
+    assert b'data-district="/static/midtown/district.json"' in client.get("/").data
     district = client.get("/static/midtown/district.json").get_json()
     assert district["license"] == "ODbL-1.0"
     assert district["source"].startswith("https://api.openstreetmap.org/")
@@ -34,7 +35,7 @@ def test_midtown_route_and_geographic_data():
 def test_midtown_data_and_link_in_static_build(tmp_path):
     build(tmp_path, "/iron-flight-game")
     page = (tmp_path / "index.html").read_text(encoding="utf8")
-    assert 'href="/iron-flight-game/city/?district=midtown"' in page
+    assert 'data-district="/iron-flight-game/static/midtown/district.json"' in page
     deployed = json.loads((tmp_path / "static" / "midtown" / "district.json").read_bytes())
     local = json.loads(Path("app/static/midtown/district.json").read_bytes())
     assert deployed == local

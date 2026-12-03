@@ -1,6 +1,6 @@
 # Iron Flight
 
-Iron Flight is a browser-based armored flight game. The Flask menu opens the original 2D Drone Assault and Flight Academy modes or **3D City Exploration**, where you start on a street in the detailed Blender armor.
+Iron Flight is a Flask and Three.js game set in Midtown Manhattan. Free Roam, Flight Check, and Suit Training share the loaded city and the V004 suit. Older browser demos and Blender files are preserved in the repository.
 
 ## Run locally on Windows
 
@@ -10,7 +10,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe run.py
 ```
 
-Open `http://127.0.0.1:5000/`. Select **3D City Exploration**. Walk with WASD or the arrow keys, run with Shift, jump with Space, and drag the mouse to orbit. Use the sensitivity slider to adjust orbit speed. Press F to take off or land and C to descend. Choose Fullscreen for native Full HD on a 1920×1080 display.
+Open `http://127.0.0.1:5000/`. Sign in to save Flight Check results in private Player History. See [the IS218 final demo guide](docs/FINAL-DEMO.md) for the two-player demo and verification.
 
 ## Test, build, and preview
 
@@ -20,21 +20,19 @@ Open `http://127.0.0.1:5000/`. Select **3D City Exploration**. Walk with WASD or
 .\.venv\Scripts\python.exe -m http.server 8000 --directory build
 ```
 
-Open `http://127.0.0.1:8000/iron-flight-game/` to preview the production layout. The build exports the 2D and 3D modes into `build/iron-flight-game/`. For GitHub Pages, select **GitHub Actions** as the Pages source in repository settings. The Pages workflow builds and deploys on pushes to `main` or when run manually. Three.js and Rapier load from jsDelivr, and 3D City Exploration needs WebGL 2.
+Open `http://127.0.0.1:8000/iron-flight-game/` to preview the production layout. The build exports a guest Midtown preview to `build/iron-flight-game/`. Sign-in and private results require Flask. For GitHub Pages, select **GitHub Actions** as the Pages source in repository settings. The Pages workflow builds and deploys on pushes to `main` or when run manually. Three.js and Rapier load from jsDelivr, and Midtown gameplay needs WebGL 2.
 
-## Flight tuning
+## Shared player armor
 
-The `PHYSICS` configuration in `app/static/js/city-physics.js` controls acceleration, braking, gravity, jump, thrust, and speed limits. The detailed armor comes from `app/static/models/wire-reference-bulk-v001/reference-armor.blend` and its matching GLB. It is approximately 1.85 m tall, uses eight authored PBR materials, and has articulated rigid parts but no skinned skeleton, texture images, or animation clips. The runtime drives the model’s original hip, knee, ankle, shoulder, and elbow pivots with a distance-driven procedural gait and a two-joint leg solve.
+Every unified Midtown mode uses `app/static/models/mark3-v004/iron-man-mark3-v004.glb`. The shared modules in `app/static/js/iron-man*.js` handle rig cloning, locomotion blending, takeoff and landing, combat cues, and suit effects. The archived Drone Assault and Flight Academy code also uses the master asset.
 
-## Blender builds in the game
+City movement constants are in `app/static/js/iron-man-motion.js`.
 
-In **3D City Exploration**, use **Armor** to choose one of the 12 complete Blender suit exports. The Mark III V004 plays its authored locomotion clips. The other suits use the city’s procedural gait. Use **Helmet exhibit** to place one of five helmet revisions on a pedestal by the starting point. Changing either selection restarts the city at street level. Intermediate torso, limb, and panel scenes are editable Blender checkpoints represented by their assembled exports.
-
-The standalone Midtown prototype uses the Blender-exported New York district with its own collision data. Run `npm ci` and `npm start` from the repository root and open `http://localhost:3000`.
+The standalone Midtown prototype uses the Blender-exported New York district with its own collision data. From the repository root, run `npm ci` and `npm start`, then open `http://localhost:3000`.
 
 ## Midtown NYC
 
-Choose **Fly Midtown NYC** on the main menu. Midtown defaults to the existing Mark III suit. Press **F** to take off, **Space** to climb, and **C** to descend. **Original City** returns to the existing playground. Midtown includes Times Square, Bryant Park, the Empire State Building, the Chrysler Building, Grand Central Terminal, and a fictional Avengers Tower. The play area is about 1.31 km square so all six anchors fit at their geographic spacing. Landmarks use original procedural silhouettes and signage, with simplified heights and facades.
+Choose **Play** on the main menu. Press **F** to take off, **Space** to climb, and **C** to descend. Midtown includes Times Square, Bryant Park, the Empire State Building, the Chrysler Building, Grand Central Terminal, and a fictional Avengers Tower. The play area is about 1.31 km square so all six anchors fit at their geographic spacing. Landmarks use original procedural silhouettes and signage, with simplified heights and facades.
 
 ### Rebuild the district offline
 
@@ -47,6 +45,10 @@ curl.exe --fail --location "https://api.openstreetmap.org/api/0.6/map?bbox=-73.9
 ```
 
 The first bake used the extract downloaded on December 1, 2026. The bundled district database is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The baker uses closed building ways, approximate widths and fallback heights, and a locally projected coordinate system. Chunk rendering uses merged meshes and instanced detail, reduced detail farther from the player, and streamed convex collision proxies. Some concave building recesses are simplified for collision.
+
+### Bryant Park environment checkpoint
+
+See [Living Midtown](docs/LIVING-MIDTOWN.md) for the civilian and vegetation assets, density controls, and browser benchmark.
 
 ### Living Midtown demonstration
 

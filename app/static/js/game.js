@@ -111,6 +111,7 @@ function popup(message, x, y, color = "#ffe05c") {
 }
 
 function reset() {
+  window.ironMan.reset();
   hero = {
     x: 180, y: 265,
     vx: 0, vy: 0,
@@ -206,6 +207,7 @@ function shoot() {
   hero.aim = .35;
   hero.arm = 1;
   hero.flash = .13;
+  window.ironMan.attack("right");
   hero.recoil = 1;
 
   const p = palm();
@@ -243,6 +245,7 @@ function missile() {
     trail: []
   });
 
+  window.ironMan.attack("forearm");
   burst(hero.x, hero.y - 32, "#ffd05e", 12, 145);
   popup("MISSILE!", hero.x, hero.y - 100);
 }
@@ -344,8 +347,8 @@ function updateHero(dt) {
     hero.vy = (hero.vy + dy * 1400 * dt) * friction;
   }
 
-  hero.x = clamp(hero.x + hero.vx * dt, 75, W - 85);
-  hero.y = clamp(hero.y + hero.vy * dt, 125, H - 115);
+  window.ironMan.moveAlong(hero, "x", hero.vx * dt, 75, W - 85);
+  window.ironMan.moveAlong(hero, "y", hero.vy * dt, 125, H - 115);
 
   const desiredTilt = clamp(hero.vx / 950, -.14, .14);
   hero.tilt += (desiredTilt - hero.tilt) * Math.min(1, dt * 8);
@@ -635,182 +638,8 @@ function background(t) {
 
 // Sleek red-and-gold armor with metallic highlights.
 function drawHero(t) {
-  if (window.AurelArmor?.draw(ctx, hero, t, hero.dashTime > 0)) return;
   if (hero.inv > 0 && Math.floor(t / 75) % 2 === 0) return;
-
-  ctx.save();
-  ctx.translate(hero.x, hero.y + Math.sin(t * .006) * 2);
-  ctx.rotate(hero.tilt);
-  ctx.scale(hero.face, 1);
-
-  const ink = "#10152b";
-  const red = "#b72a3d";
-  const darkRed = "#78243b";
-  const bright = "#ed5051";
-  const gold = "#e9b34b";
-  const lightGold = "#fff0b0";
-  const cyan = "#76efff";
-
-  // Motion afterimages while boosting.
-  if (hero.dashTime > 0) {
-    for (let i = 1; i <= 3; i++) {
-      disk(-i * 23, 0, 25 - i * 4,
-        `rgba(79,229,255,${.2 / i})`);
-    }
-  }
-
-  // Jetpack.
-  poly([[-20,-28],[-30,-20],[-31,20],[-18,25]], darkRed);
-  poly([[20,-28],[30,-20],[31,20],[18,25]], darkRed);
-
-  // Long, athletic legs and jet boots.
-  for (const x of [-11, 11]) {
-    const flame = 12 + Math.sin(t * .036 + x) * 7;
-
-    poly([[x-8,17],[x+8,17],[x+9,39],
-      [x+7,54],[x-8,54],[x-9,39]], red);
-
-    poly([[x-6,19],[x+5,19],[x+6,33],
-      [x-5,34]], bright);
-
-    disk(x, 40, 5, gold, ink);
-
-    poly([[x-8,45],[x+8,45],[x+9,73],
-      [x-9,73]], gold);
-
-    poly([[x-5,48],[x+4,48],[x+4,65],
-      [x-5,65]], lightGold, null);
-
-    poly([[x-10,69],[x+10,69],[x+11,81],
-      [x-10,81]], red);
-
-    ctx.save();
-    ctx.shadowColor = cyan;
-    ctx.shadowBlur = 19;
-    poly([[x-6,81],[x+6,81],[x+5,96+flame],
-      [x,104+flame],[x-5,96+flame]], "#38d8ff", null);
-    poly([[x-3,82],[x+3,82],[x,93+flame]],
-      "#fffbd5", null);
-    ctx.restore();
-  }
-
-  // Rear arm.
-  poly([[-22,-31],[-32,-25],[-34,-5],
-    [-27,8],[-19,4],[-18,-19]], red);
-  poly([[-32,0],[-24,1],[-24,24],[-33,25]], gold);
-
-  // Narrow torso.
-  poly([[-23,-30],[23,-30],[25,-12],
-    [18,11],[13,27],[-13,27],[-18,11],[-25,-12]], red);
-
-  poly([[-21,-25],[-5,-28],[-11,-7],
-    [-19,5],[-24,-10]], bright);
-
-  poly([[21,-25],[5,-28],[11,-7],
-    [19,5],[24,-10]], bright);
-
-  // Metallic gold chest plates.
-  poly([[-18,-23],[-3,-27],[-3,-8],
-    [-13,5],[-21,-7]], gold);
-
-  poly([[18,-23],[3,-27],[3,-8],
-    [13,5],[21,-7]], gold);
-
-  poly([[-16,-21],[-8,-23],[-12,-12],
-    [-18,-10]], lightGold, null);
-
-  poly([[16,-21],[8,-23],[12,-12],
-    [18,-10]], lightGold, null);
-
-  // Abdomen and waist.
-  poly([[-15,9],[15,9],[11,24],[-11,24]], darkRed);
-  for (let y = 13; y < 24; y += 5) {
-    line(-9, y, 9, y, "#ed6b61", 2);
-  }
-  poly([[-13,25],[13,25],[10,34],[-10,34]], gold);
-
-  // Chest reactor.
-  ctx.save();
-  ctx.shadowColor = cyan;
-  ctx.shadowBlur = 22;
-  disk(0, -10, 13, "#e2fcff", ink, 3);
-  disk(0, -10, 8, cyan);
-  disk(0, -10, 4, "#fff");
-  ctx.restore();
-
-  // Neck and helmet.
-  poly([[-10,-37],[10,-37],[8,-29],[-8,-29]], darkRed);
-
-  poly([[-20,-62],[-16,-78],[-8,-86],
-    [8,-86],[16,-78],[20,-62],[18,-45],
-    [11,-36],[-11,-36],[-18,-45]], red);
-
-  poly([[-14,-76],[-8,-83],[8,-83],
-    [14,-76],[10,-70],[-10,-70]], bright);
-
-  poly([[-17,-65],[17,-65],[16,-51],
-    [10,-40],[-10,-40],[-16,-51]], gold);
-
-  poly([[-15,-63],[-7,-64],[-11,-51],
-    [-16,-53]], lightGold, null);
-
-  poly([[-10,-41],[10,-41],[6,-38],
-    [-6,-38]], "#ad7c34");
-
-  box(-22, -62, 5, 13, gold);
-  box(17, -62, 5, 13, gold);
-
-  ctx.save();
-  ctx.shadowColor = cyan;
-  ctx.shadowBlur = 14;
-  poly([[-15,-57],[-3,-55],[-5,-50],
-    [-15,-52]], "#c4faff");
-  poly([[3,-55],[15,-57],[15,-52],
-    [5,-50]], "#c4faff");
-  ctx.restore();
-
-  // Smooth animated repulsor arm.
-  const a = hero.arm;
-  const recoil = hero.recoil * 6;
-  const elbowX = 30 + a * 11 - recoil * .4;
-  const elbowY = -7 - a * 16;
-  const handX = 44 + a * 21 - recoil;
-  const handY = 10 - a * 35;
-
-  poly([[18,-34],[30,-32],[35,-23],
-    [27,-16],[18,-20]], bright);
-
-  line(22, -26, elbowX, elbowY, ink, 17);
-  line(22, -26, elbowX, elbowY, red, 12);
-  disk(elbowX, elbowY, 7, gold, ink);
-
-  line(elbowX, elbowY, handX, handY, ink, 17);
-  line(elbowX, elbowY, handX, handY, gold, 12);
-  line(elbowX+1, elbowY-2,
-    handX+1, handY-2, lightGold, 2);
-
-  disk(handX, handY, 9, red, ink);
-
-  ctx.save();
-  ctx.shadowColor = cyan;
-  ctx.shadowBlur = 18;
-  disk(handX+3, handY, 5, cyan);
-  disk(handX+3, handY, 2, "#fff");
-  ctx.restore();
-
-  if (hero.flash > 0) {
-    const power = hero.flash / .13;
-    ctx.save();
-    ctx.shadowColor = cyan;
-    ctx.shadowBlur = 27;
-    disk(handX+14, handY, 22*power,
-      `rgba(72,235,255,${.3*power})`);
-    disk(handX+14, handY, 10*power, "#b5faff");
-    disk(handX+14, handY, 4*power, "#fff");
-    ctx.restore();
-  }
-
-  ctx.restore();
+  window.ironMan.draw(ctx, hero, t, hero.dashTime > 0, 214, hero.aim > 0 && !hero.flash);
 }
 
 function drawDrone(d, t) {

@@ -1,0 +1,23 @@
+#city-arena:has(#flight-suits:not([hidden])){background:#090c12}
+#flight-suits{align-items:safe center;background:transparent;display:grid;padding:clamp(12px,4vw,56px);overflow:auto}
+.armor-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(245px,0.8fr);width:min(1080px,100%);margin:auto;border:1px solid #3c4b5c;background:transparent}
+.armor-stage{min-height:min(64vh,640px);position:relative;touch-action:none;cursor:grab;border-right:1px solid #3c4b5c}
+.armor-stage:active{cursor:grabbing}
+.armor-stage:focus-visible{outline:2px solid var(--blue);outline-offset:-3px}
+.armor-placeholder{position:absolute;inset:0;display:grid;place-items:center;color:#beced9;background:radial-gradient(ellipse,#162435,#0c111a);letter-spacing:.16em;text-transform:uppercase;font-weight:650}
+.armor-preview-tip{position:absolute;left:14px;bottom:12px;margin:0;padding:4px 8px;background:#0b111ebd;color:#d2e0ef;font-size:.75rem;pointer-events:none}
+.armor-info{background:linear-gradient(155deg,#17202c,#0e141d 60%);padding:clamp(16px,3vw,36px);color:var(--ink)}
+.armor-info h2{font:850 clamp(1.85rem,5vw,4.3rem)/.98 system-ui;margin:8px 0;letter-spacing:-.05em}
+.armor-info h3{font:600 1.1rem system-ui;margin:0 0 12px}
+.armor-info p{margin:8px 0;color:var(--muted)}
+.armor-info .location-label{color:var(--gold)}
+#armor-status{display:inline-block;color:var(--gold);border:1px solid #6b5a42;padding:3px 8px;font-size:.75rem;letter-spacing:.05em;text-transform:uppercase}
+.armor-navigation{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:15px 0}
+.armor-demos:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.armor-info select{display:block;width:100%;margin-top:5px;padding:8px;background:#0d1420;color:var(--ink);border:1px solid #566575;font:inherit}
+#armor-progress{margin:12px 0;font-size:.85rem}
+#armor-unlock-bar{width:100%;height:9px;accent-color:var(--blue)}
+.armor-info .menu-stack{max-width:none}
+#armor-message{min-height:1.4em;font-size:.83rem;color:var(--blue)}
+#armor-achievements{font-size:.82rem}
+@media(max-width:640px){.armor-layout{grid-template-columns:1fr}.armor-stage{min-height:240px;height:min(45vh,360px);border-right:0;border-bottom:1px solid #3c4b5c}}

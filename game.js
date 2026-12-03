@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { GLTFLoader } from '/three/GLTFLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { createIronMan } from '/static/js/iron-man.js';
+import { moveAlong, movementAxis, steeringDelta, turnToward } from '/static/js/iron-man-motion.js';
 
 const status = document.querySelector('#status');
 const enter = document.querySelector('#enter');
@@ -484,21 +486,10 @@ const flash = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8),
 flash.visible = false;
 scene.add(flash);
 
-const actions = new Map();
-const oneShots = new Set(['Flight Takeoff', 'Landing', 'Repulsor Right', 'Arm Raise']);
-let mixer, palm, action, animation, shot, melee, ready = false, locked = false;
+let character, palm, shot, melee, ready = false, locked = false;
 let yaw = 0, pitch = 0.23, viewYaw = yaw, viewPitch = pitch, beamTime = 0, hits = 0;
-
-function play(name) {
-  if (animation === name) return;
-  const next = actions.get(name);
-  if (action && action !== next) action.fadeOut(0.14);
-  const playbackRate = name === 'Repulsor Right' ? 2.15 : name === 'Arm Raise' ? 3.1 : name === 'Flight Takeoff' ? 1.35 : 1;
-  next.reset().setEffectiveWeight(1).setEffectiveTimeScale(playbackRate)
-    .fadeIn(0.14).play();
-  action = next;
-  animation = name;
-}
+const targetVelocity = new THREE.Vector3(), velocityStep = new THREE.Vector3();
+const suitMotion = { velocity: new THREE.Vector3(), flightMotion: new THREE.Vector3() };
 
 function updateStatus() {
   const labels = { ground: 'Ground', takeoff: 'Taking off', flight: 'Flight', landing: 'Landing' };
@@ -544,12 +535,12 @@ document.addEventListener('keydown', (event) => {
   if (event.code === 'KeyQ' && !defense.blockCooldown && !defense.dodge && !shot && !melee) {
     defense.block = 0.44;
     defense.blockCooldown = 0.95;
-    if (animation === 'Arm Raise') animation = undefined;
+    character.attack('Guard');
   }
   if (event.code === 'KeyE' && !defense.dodgeCooldown) defense.dodgeRequested = true;
   if (event.code === 'KeyV' && !shot && !melee && !defense.block && !defense.dodge) {
     melee = { time: 0.44, hit: false, yaw: viewYaw };
-    if (animation === 'Arm Raise') animation = undefined;
+    character.attack('Guard');
   }
 });
 document.addEventListener('keyup', (event) => keys.delete(event.code));
@@ -588,17 +579,15 @@ function overlaps(box, position, radius = 0.36) {
 }
 
 function moveAxis(axis, dt) {
-  const position = player.position;
-  const previous = position[axis];
-  position[axis] = THREE.MathUtils.clamp(previous + velocity[axis] * dt, mapBounds.min[axis], mapBounds.max[axis]);
-  if (obstacles.some(box => position.y + 1.84 > box.min.y && position.y < box.max.y - 0.015 && overlaps(box, position))) {
-    position[axis] = previous;
-    velocity[axis] = 0;
-  }
+  const blocked = position => obstacles.some(box => position.y + 1.84 > box.min.y
+    && position.y < box.max.y - 0.015 && overlaps(box, position));
+  if (!moveAlong(player.position, axis, velocity[axis] * dt,
+    mapBounds.min[axis], mapBounds.max[axis], blocked)) velocity[axis] = 0;
 }
 
 function updateMovement(dt) {
   const position = player.position;
+  const { x: oldX, z: oldZ } = velocity;
   if (state.flight && !defense.dodge && !defense.dodgeRequested) {
     if (state.mode === 'ground' || state.mode === 'landing') {
       setMode(state.grounded ? 'takeoff' : 'flight');
@@ -612,8 +601,8 @@ function updateMovement(dt) {
 
   forward.set(Math.sin(viewYaw), 0, Math.cos(viewYaw));
   right.set(-forward.z, 0, forward.x);
-  const along = Number(keys.has('KeyW') || keys.has('ArrowUp')) - Number(keys.has('KeyS') || keys.has('ArrowDown'));
-  const across = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
+  const along = movementAxis(keys, 'KeyW', 'ArrowUp', 'KeyS', 'ArrowDown');
+  const across = movementAxis(keys, 'KeyD', 'ArrowRight', 'KeyA', 'ArrowLeft');
   const fast = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const flying = state.mode === 'flight';
   const onGround = state.mode === 'ground';
@@ -634,8 +623,8 @@ function updateMovement(dt) {
   if (defense.dodge) {
     velocity.copy(dodgeHeading).multiplyScalar(11);
   } else {
-    velocity.x = THREE.MathUtils.damp(velocity.x, drive ? move.x * speed * pace : 0, response, dt);
-    velocity.z = THREE.MathUtils.damp(velocity.z, drive ? move.z * speed * pace : 0, response, dt);
+    targetVelocity.copy(move).multiplyScalar(drive ? speed * pace : 0);
+    velocity.add(steeringDelta(velocityStep, targetVelocity, velocity, 1 - Math.exp(-response * dt)));
   }
   moveAxis('x', dt);
   moveAxis('z', dt);
@@ -680,19 +669,20 @@ function updateMovement(dt) {
   if (position.y >= mapBounds.max.y && state.heightSpeed > 0) state.heightSpeed = 0;
 
   const facing = (shot ?? melee)?.yaw ?? (move.lengthSq() && drive ? Math.atan2(move.x, move.z) : player.rotation.y);
-  const delta = Math.atan2(Math.sin(facing - player.rotation.y), Math.cos(facing - player.rotation.y));
-  player.rotation.y += delta * (1 - Math.exp(-15 * dt));
+  const delta = turnToward(player, facing, 15, dt);
 
   bank = THREE.MathUtils.damp(bank, flying && !shot ? across * 0.28 - delta * 0.19 : 0, 8, dt);
   const dodgeLean = defense.dodge ? 0.25 * dodgeHeading.dot(right) : 0;
-  player.rotation.z = THREE.MathUtils.clamp(bank + dodgeLean, -0.48, 0.48);
-  const moving = velocity.lengthSq() > 0.12;
-  if (shot) play('Repulsor Right');
-  else if (melee || defense.block) play('Arm Raise');
-  else if (state.mode === 'takeoff') play('Flight Takeoff');
-  else if (state.mode === 'landing') play(state.grounded ? 'Landing' : 'Hover');
-  else if (flying) play(moving ? 'Forward Flight' : 'Hover');
-  else play(state.grounded && moving ? (fast ? 'Run' : 'Walk') : 'Idle');
+  suitMotion.bank = THREE.MathUtils.clamp(bank + dodgeLean, -0.48, 0.48);
+  suitMotion.velocity.set(velocity.x, state.heightSpeed, velocity.z);
+  if (dt > 0) {
+    velocityStep.set((velocity.x - oldX) / dt, 0, (velocity.z - oldZ) / dt).clampLength(0, 23);
+    suitMotion.flightMotion.lerp(velocityStep, 1 - Math.exp(-8 * dt));
+  }
+  suitMotion.grounded = state.grounded;
+  suitMotion.landing = state.mode === 'landing';
+  suitMotion.flying = state.mode !== 'ground' && !(suitMotion.landing && state.grounded);
+  suitMotion.boosting = fast && flying;
 }
 
 function updateCamera(dt) {
@@ -728,6 +718,7 @@ function updateCamera(dt) {
 }
 
 function resetEncounter() {
+  character.reset();
   health = 100;
   damageFlash = blockFlash = hitFlash = 0;
   Object.assign(defense, { block: 0, blockCooldown: 0, dodge: 0, dodgeCooldown: 0, dodgeRequested: false });
@@ -1000,48 +991,14 @@ try {
     credit.style.color='inherit';
     document.getElementById('controls').append(document.createElement('br'),credit);
   }
-  const { scene: armor, animations } = await new GLTFLoader().loadAsync('/armor.glb');
-  const bounds = new THREE.Box3().setFromObject(armor, true);
-  const scale = 1.84 / (bounds.max.y - bounds.min.y);
-  armor.scale.setScalar(scale);
-  armor.position.y = -bounds.min.y * scale;
-  armor.traverse(object => {
-    if (object.isSkinnedMesh) object.frustumCulled = false;
-  });
-  player.add(armor);
-  palm = armor.getObjectByName('FX_Palm_R') ?? armor.getObjectByName('palm_flashR');
+  character = await createIronMan(scene, { suit: player, forward: 1 });
+  palm = character.socket('FX_Palm_R');
   if (!palm) throw new Error('Missing right palm attachment');
-  mixer = new THREE.AnimationMixer(armor);
-  for (const clip of animations) {
-    const root = clip.tracks.find(track => track.name === 'root.position');
-    // The controller owns altitude. Keep the baked hover bob around its baseline.
-    if (root && ['Hover', 'Forward Flight', 'Flight Takeoff', 'Landing'].includes(clip.name)) {
-      for (let i = 1; i < root.values.length; i += 3) {
-        root.values[i] = oneShots.has(clip.name) ? 0 : root.values[i] - 0.36;
-      }
-    }
-    const clipAction = mixer.clipAction(clip);
-    if (oneShots.has(clip.name)) {
-      clipAction.setLoop(THREE.LoopOnce, 1);
-      clipAction.clampWhenFinished = true;
-    }
-    actions.set(clip.name, clipAction);
-  }
-  for (const name of ['Idle', 'Walk', 'Run', 'Hover', 'Forward Flight', ...oneShots]) {
-    if (!actions.has(name)) throw new Error('Missing animation: ' + name);
-  }
-  mixer.addEventListener('finished', ({ action: ended }) => {
-    if (ended !== action) return;
-    if (animation === 'Flight Takeoff' && state.mode === 'takeoff') setMode('flight');
-    if (animation === 'Landing' && state.mode === 'landing') setMode('ground');
-    if (animation === 'Repulsor Right') shot = null;
-  });
   scene.updateMatrixWorld(true);
   ready = true;
   shadow.visible = true;
   enter.hidden = false;
   updateStatus();
-  play('Idle');
 } catch (error) {
   status.textContent = 'Could not load Iron Flight: ' + error.message;
   console.error(error);
@@ -1056,7 +1013,19 @@ renderer.setAnimationLoop(now => {
     updateMovement(dt);
     updateEnemies(dt);
     updateDefense(dt);
-    mixer.update(dt);
+    if (shot && !shot.started) {
+      const pendingShot = shot;
+      shot.started = character.attack('right', () => {
+        if (shot === pendingShot) {
+          fire();
+          character.flash();
+        }
+      });
+    }
+    character.update(dt, suitMotion, { ready: Boolean(shot || melee || defense.block), bank: suitMotion.bank });
+    if (shot?.started && !character.transitioning('right')) shot = null;
+    if (state.mode === 'takeoff' && !character.transitioning('Launch')) setMode('flight');
+    if (state.mode === 'landing' && state.grounded && !character.transitioning('Touchdown')) setMode('ground');
     player.updateMatrixWorld(true);
     shadow.position.set(player.position.x, state.floor + 0.025, player.position.z);
     shadow.material.opacity = 0.3 / (1 + player.position.y - state.floor);
@@ -1065,7 +1034,6 @@ renderer.setAnimationLoop(now => {
   for (const enemy of enemies) {
     if (enemy.hp) enemy.bar.quaternion.copy(enemy.group.quaternion).invert().multiply(camera.quaternion);
   }
-  if (shot && !shot.fired && animation === 'Repulsor Right' && action.time >= 0.38) fire();
   beamTime = Math.max(0, beamTime - dt);
   beam.visible = flash.visible = beamTime > 0;
   shotMaterial.opacity = flash.material.opacity = beamTime / 0.14;

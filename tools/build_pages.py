@@ -8,11 +8,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from app import create_app
-from app.city_assets import HELMETS, SUITS
 
 
 def build(destination: Path, base: str) -> None:
-    app = create_app()
+    app = create_app({"STATIC_PREVIEW": True})
     pages = {"/": "index.html", "/city": "city/index.html"}
     with app.test_client() as client:
         for route, filename in pages.items():
@@ -30,18 +29,17 @@ def build(destination: Path, base: str) -> None:
     for name in ("js", "css"):
         shutil.copytree(static / name, destination / "static" / name, dirs_exist_ok=True)
     for name in (
+        "armor-catalog.json",
         "midtown/district.json",
         "midtown/brick-diff.jpg",
         "midtown/brick-nor_gl.jpg",
         "midtown/brick-rough.jpg",
-        *(f"models/{file}" for _, _, file in [*SUITS, *HELMETS]),
-        "models/wire-reference-bulk-v001/runtime/anchors.json",
-        "models/wire-reference-bulk-v001/runtime/fire.png",
-        "models/wire-reference-bulk-v001/runtime/hover.png",
+        "models/mark3-v004/iron-man-mark3-v004.glb",
     ):
         output = destination / "static" / name
         output.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(static / name, output)
+    shutil.copytree(static / "models" / "civilians", destination / "static" / "models" / "civilians", dirs_exist_ok=True)
     midtown = ROOT / "blender" / "exports"
     for source, target in (("midtown.glb", "authored.glb"), ("midtown-collision.json", "authored-collision.json")):
         shutil.copy2(midtown / source, destination / "static" / "midtown" / target)

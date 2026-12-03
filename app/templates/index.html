@@ -221,7 +221,14 @@
     </footer>
   </main>
 
-  <script src="{{ url_for('static', filename='js/armor-model.js') }}"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/"
+    }
+  }
+  </script>
   <script>
     const params = new URLSearchParams(window.location.search);
     const mode = params.get("mode");
@@ -284,7 +291,8 @@
 
       async function startGame() {
         try {
-          // Load the original game first.
+          const { createCanvasIronMan } = await import("{{ url_for('static', filename='js/iron-man-canvas.js') }}");
+          window.ironMan = await createCanvasIronMan();
           await loadScript(
             isFlight
               ? "{{ url_for('static', filename='js/flight.js') }}"
@@ -314,6 +322,7 @@
           }
 
         } catch (error) {
+          document.getElementById("mode-title").textContent = "Iron Flight could not load. Check WebGL and your network connection.";
           console.error("Failed to load Iron Flight:", error);
         }
       }

@@ -113,6 +113,16 @@ export function createMidtownTraffic(scene, chunks, signals = null) {
   }
 
   return {
+    vehicleAt(x, z) {
+      const contains = car => {
+        const type = car.type || FLEET[0];
+        const dx = x - car.drawX, dz = z - car.drawZ;
+        const cosine = Math.cos(car.heading), sine = Math.sin(car.heading);
+        return Math.abs(dx * cosine - dz * sine) < 1.1 * type.width + 0.34
+          && Math.abs(dx * sine + dz * cosine) < 2.2 * type.length + 0.45;
+      };
+      return cars.some(contains) || parked.some(contains);
+    },
     update(dt, player) {
       if (player.y > 135) {
         for (const { mesh } of parts) mesh.count = 0;

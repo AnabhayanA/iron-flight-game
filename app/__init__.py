@@ -1,23 +1,21 @@
-
 from pathlib import Path
 
 from flask import Flask, abort, render_template, send_from_directory
 
-from .city_assets import DEFAULT_SUIT, HELMETS, SUITS
+from .armor import CATALOG
+from .players import init_players
 
 
-def create_app():
+def create_app(config=None):
     app = Flask(__name__)
-
-    @app.get("/")
-    def home():
-        return render_template("index.html")
+    if config:
+        app.config.update(config)
+    init_players(app)
 
     @app.get("/city")
-    def city_flight():
-        return render_template(
-            "city.html", suits=SUITS, helmets=HELMETS, default_suit=DEFAULT_SUIT
-        )
+    @app.get("/")
+    def home():
+        return render_template("city.html", armor_catalog=CATALOG)
 
     @app.get("/static/midtown/<name>")
     def authored_midtown_asset(name):

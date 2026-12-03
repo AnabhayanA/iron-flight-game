@@ -1,0 +1,38 @@
+{
+  "defaultSuit": "mark-iii",
+  "defaultSkin": "classic",
+  "suits": [
+    {"id":"mark-i","mark":"Mark I","name":"Cave Prototype","description":"The original improvised armor with heavy, exposed plating."},
+    {"id":"mark-ii","mark":"Mark II","name":"Flight Prototype","description":"A streamlined test platform developed for sustained flight."},
+    {"id":"mark-iii","mark":"Mark III","name":"Midtown V004","description":"The flight-ready Midtown suit with articulated armor and integrated repulsors.","asset":"models/mark3-v004/iron-man-mark3-v004.glb"},
+    {"id":"mark-v","mark":"Mark V","name":"Suitcase Armor","description":"A compact deployment design built around overlapping panels."},
+    {"id":"mark-vi","mark":"Mark VI","name":"Reactor Upgrade","description":"An upgraded design centered on a triangular reactor housing."},
+    {"id":"mark-vii","mark":"Mark VII","name":"Rapid Deployment","description":"A heavier modular design built for rapid deployment."},
+    {"id":"mark-xlii","mark":"Mark XLII","name":"Prehensile Armor","description":"Independently deployable components with prominent gold plating."},
+    {"id":"mark-l","mark":"Mark L","name":"Nanotech Armor","description":"A close-fitting silhouette designed around adaptive armor."},
+    {"id":"mark-lxxxv","mark":"Mark LXXXV","name":"Final Armor","description":"A later nanotech design with broad gold limbs and a red torso."}
+  ],
+  "exhibits": [
+    {"id":"mark-xvii","mark":"Mark XVII","name":"Reference V002","description":"A full-body Mark XVII modeling study with layered armor and a prominent chest assembly.","exhibit":"models/mark17-reference-v002/mark17-armor.glb"},
+    {"id":"aurel","mark":"Aurel","name":"The Aurel Prototype","description":"A project prototype with narrow cyan optics and dorsal thrusters.","exhibit":"models/aurel.glb"},
+    {"id":"cinematic-study","mark":"Cinematic Armor","name":"Cinematic Study","description":"A full-body armor study with overlapping abdominal plates and contrasting back rails.","exhibit":"models/cinematic/ironman-cinematic.glb"},
+    {"id":"mcu-body-study","mark":"MCU Body Study","name":"Body Reference V002","description":"A full-body modeling study with segmented spinal armor and detailed boot assemblies.","exhibit":"models/mcu-body-v002/mcu-armor.glb"},
+    {"id":"wire-study","mark":"Wire Reference","name":"Armor Study V005","description":"A full-body shell study with articulated side bands and overlapping champagne-colored armor plates.","exhibit":"models/wire-reference-v005/reference-armor.glb"}
+  ],
+  "skins": [
+    {"id":"classic","name":"Classic Red and Gold","flights":0},
+    {"id":"silver","name":"Silver Prototype","flights":1,"shell":"#9eaebc","trim":"#d1d7dd","metalness":0.80,"roughness":0.36},
+    {"id":"stealth","name":"Stealth Black","flights":2,"shell":"#232932","trim":"#56616c","metalness":0.56,"roughness":0.51},
+    {"id":"midnight","name":"Midnight Blue","flights":3,"shell":"#18365e","trim":"#8398ad","metalness":0.70,"roughness":0.42},
+    {"id":"black-gold","name":"Black and Gold","flights":4,"shell":"#282526","trim":"#be934e","metalness":0.70,"roughness":0.43},
+    {"id":"white-gold","name":"White and Gold","flights":5,"shell":"#e9e7df","trim":"#bc9558","metalness":0.43,"roughness":0.45},
+    {"id":"crimson","name":"Crimson","flights":6,"shell":"#861d33","trim":"#be5661","metalness":0.68,"roughness":0.41},
+    {"id":"arctic","name":"Arctic","flights":7,"shell":"#c9dee6","trim":"#6296af","metalness":0.48,"roughness":0.45},
+    {"id":"battle-damaged","name":"Battle Damaged","flights":8,"shell":"#8d2528","trim":"#a98856","metalness":0.62,"roughness":0.54,"wear":true}
+  ],
+  "achievements": [
+    {"id":"first-flight","name":"First Flight","flights":1},
+    {"id":"flight-veteran","name":"Flight Veteran","flights":5},
+    {"id":"collection-complete","name":"All Finishes Unlocked","flights":8}
+  ]
+}

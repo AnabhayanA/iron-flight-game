@@ -1,14 +1,8 @@
 import RAPIER from "rapier";
 import * as THREE from "three";
 
-export const PHYSICS = Object.freeze({
-  step: 1 / 60, maxFrame: 0.1,
-  gravity: 19, mass: 95, halfHeight: 0.925, radius: 0.39,
-  walk: 3.0, run: 6.0, precision: 5, cruise: 14, boost: 29, upgradeBoost: 5,
-  climb: 10, descend: 12, dive: 19, jump: 8, terminal: 35,
-  groundAcceleration: 30, flightAcceleration: 12, boostAcceleration: 19,
-  groundBrake: 36, airBrake: 17, drag: 0.16, turnRate: 11
-});
+import { PHYSICS, movementAxis, steeringDelta } from "./iron-man-motion.js";
+export { PHYSICS };
 
 const P = PHYSICS;
 const down = { x: 0, y: -1, z: 0 };
@@ -100,10 +94,8 @@ export async function createPlayerPhysics(solids, boundary, ceiling = 90, detail
     previous.copy(current);
     velocity.copy(body.linvel());
     const sprint = input.has("ShiftLeft") || input.has("ShiftRight");
-    const forwards = Number(input.has("KeyW") || input.has("ArrowUp"))
-      - Number(input.has("KeyS") || input.has("ArrowDown"));
-    const sideways = Number(input.has("KeyD") || input.has("ArrowRight"))
-      - Number(input.has("KeyA") || input.has("ArrowLeft"));
+    const forwards = movementAxis(input, "KeyW", "ArrowUp", "KeyS", "ArrowDown");
+    const sideways = movementAxis(input, "KeyD", "ArrowRight", "KeyA", "ArrowLeft");
     const length = Math.max(1, Math.hypot(forwards, sideways));
     const precision = input.has("KeyV");
     boosting = flying && sprint && !landing && !precision && (forwards !== 0 || sideways !== 0);
@@ -127,7 +119,7 @@ export async function createPlayerPhysics(solids, boundary, ceiling = 90, detail
       } else if (flatVelocity.lengthSq() < 0.3) flightHeading = null;
       const braking = coasting || landing || flatVelocity.length() > speed + 0.1;
       const limit = braking ? P.airBrake : boosting ? P.boostAcceleration : P.flightAcceleration;
-      command.copy(desired).sub(flatVelocity).multiplyScalar(braking ? 4.8 : 3.45).clampLength(0, limit);
+      steeringDelta(command, desired, flatVelocity, braking ? 4.8 : 3.45, limit);
       correction.copy(command).sub(acceleration).clampLength(0, (braking ? 68 : 46) * dt);
       acceleration.add(correction).clampLength(0, Math.max(limit, P.airBrake));
       if (coasting && flatVelocity.lengthSq() + flatVelocity.dot(acceleration) * dt < 0) {
@@ -140,7 +132,7 @@ export async function createPlayerPhysics(solids, boundary, ceiling = 90, detail
       verticalAcceleration = 0;
       const limit = coasting ? (grounded ? P.groundBrake : 3)
         : (grounded ? P.groundAcceleration : P.groundAcceleration * 0.25);
-      impulse.copy(desired).sub(flatVelocity).clampLength(0, limit * dt);
+      steeringDelta(impulse, desired, flatVelocity, 1, limit * dt);
     }
     let impulseY = 0;
     const descending = input.has("ControlLeft") || input.has("ControlRight") || input.has("KeyC");

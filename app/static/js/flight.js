@@ -22,6 +22,7 @@ let particles = [];
 let lastTime = null;
 
 function reset() {
+  window.ironMan.reset();
   hero = { x: 150, y: 270, vx: 0, vy: 0, face: 1 };
   checkpoints = [
     { x: 330, y: 210 }, { x: 590, y: 340 },
@@ -116,8 +117,8 @@ function update(dt) {
     hero.vy = dy * 330;
   }
 
-  hero.x = clamp(hero.x + hero.vx * dt, 40, W - 40);
-  hero.y = clamp(hero.y + hero.vy * dt, 135, H - 65);
+  window.ironMan.moveAlong(hero, "x", hero.vx * dt, 40, W - 40);
+  window.ironMan.moveAlong(hero, "y", hero.vy * dt, 135, H - 65);
 
   if ((dx || dy || boostTime > 0) && Math.random() < .7) {
     particles.push({
@@ -153,25 +154,6 @@ function disk(x, y, r, color) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-}
-
-function poly(points, color, stroke = "#1b1322", line = 2) {
-  ctx.beginPath();
-  ctx.moveTo(points[0][0], points[0][1]);
-
-  for (let i = 1; i < points.length; i++) {
-    ctx.lineTo(points[i][0], points[i][1]);
-  }
-
-  ctx.closePath();
-  ctx.fillStyle = color;
-  ctx.fill();
-
-  if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = line;
-    ctx.stroke();
-  }
 }
 
 function drawBackground(time) {
@@ -238,153 +220,7 @@ function drawBackground(time) {
 }
 
 function drawHero(time) {
-  if (window.AurelArmor?.draw(ctx, hero, time, boostTime > 0)) return;
-  ctx.save();
-  ctx.translate(hero.x, hero.y + Math.sin(time * .006) * 2);
-  ctx.scale(hero.face, 1);
-
-  const red = "#a51f35";
-  const redLight = "#e04b4a";
-  const gold = "#e8ad50";
-  const goldLight = "#ffe09b";
-  const edge = "#180e22";
-
-  for (const x of [-13, 13]) {
-    ctx.save();
-    ctx.shadowColor = "#4ceaff";
-    ctx.shadowBlur = boostTime > 0 ? 35 : 17;
-
-    poly([
-      [x - 9, 46], [x + 9, 46],
-      [x + 6, 66 + (boostTime > 0 ? 18 : 0)],
-      [x, 80 + (boostTime > 0 ? 22 : 0)],
-      [x - 6, 66 + (boostTime > 0 ? 18 : 0)]
-    ], "#5beaff", null);
-
-    poly([
-      [x - 4, 49], [x + 4, 49],
-      [x, 70 + (boostTime > 0 ? 18 : 0)]
-    ], "#fff7b2", null);
-
-    ctx.restore();
-  }
-
-  for (const x of [-14, 14]) {
-    poly([
-      [x - 11, 15], [x + 11, 15],
-      [x + 10, 43], [x + 7, 52],
-      [x - 9, 52], [x - 12, 39]
-    ], red, edge, 2.5);
-
-    poly([
-      [x - 8, 28], [x + 8, 28],
-      [x + 7, 40], [x - 8, 40]
-    ], gold);
-
-    poly([
-      [x - 11, 44], [x + 11, 44],
-      [x + 13, 55], [x - 13, 55]
-    ], redLight);
-  }
-
-  for (const s of [-1, 1]) {
-    ctx.save();
-    ctx.scale(s, 1);
-
-    poly([
-      [21, -32], [35, -28], [43, -14],
-      [37, 4], [24, 4], [20, -12]
-    ], redLight);
-
-    poly([
-      [27, 3], [40, 4], [42, 28],
-      [30, 31], [23, 20]
-    ], red);
-
-    poly([
-      [28, 15], [40, 15],
-      [39, 24], [29, 26]
-    ], gold);
-
-    ctx.save();
-    ctx.shadowColor = "#65eaff";
-    ctx.shadowBlur = 12;
-    disk(35, 30, 5, "#c6fcff");
-    ctx.restore();
-
-    ctx.restore();
-  }
-
-  poly([
-    [-26, -34], [26, -34], [29, -5],
-    [22, 23], [-22, 23], [-29, -5]
-  ], red, edge, 3);
-
-  poly([
-    [-23, -28], [-4, -22], [0, -10],
-    [-18, -5], [-26, -12]
-  ], gold);
-
-  poly([
-    [23, -28], [4, -22], [0, -10],
-    [18, -5], [26, -12]
-  ], gold);
-
-  poly([
-    [-20, 9], [-4, 14], [4, 14],
-    [20, 9], [17, 22], [-17, 22]
-  ], "#7d1b32");
-
-  poly([
-    [-12, -3], [0, -9], [12, -3],
-    [9, 8], [-9, 8]
-  ], "#121b2e");
-
-  ctx.save();
-  ctx.shadowColor = "#65f3ff";
-  ctx.shadowBlur = 21;
-  disk(0, 0, 9, "#7aefff");
-  disk(0, 0, 5, "#f3ffff");
-  ctx.restore();
-
-  poly([
-    [-21, -68], [-14, -80], [14, -80],
-    [21, -68], [19, -46], [9, -36],
-    [-9, -36], [-19, -46]
-  ], red, edge, 3);
-
-  poly([
-    [-15, -67], [15, -67], [13, -48],
-    [6, -41], [-6, -41], [-13, -48]
-  ], gold);
-
-  poly([
-    [-14, -68], [-8, -75],
-    [8, -75], [14, -68]
-  ], goldLight);
-
-  ctx.save();
-  ctx.shadowColor = "#67edff";
-  ctx.shadowBlur = 14;
-
-  poly([
-    [-12, -59], [-2, -57],
-    [-5, -53], [-13, -55]
-  ], "#d5fcff", null);
-
-  poly([
-    [12, -59], [2, -57],
-    [5, -53], [13, -55]
-  ], "#d5fcff", null);
-
-  ctx.restore();
-
-  poly([
-    [-4, -46], [4, -46],
-    [2, -41], [-2, -41]
-  ], "#aa773e", null);
-
-  ctx.restore();
+  window.ironMan.draw(ctx, hero, time, boostTime > 0, 178);
 }
 
 function drawCheckpoint(gate, time) {

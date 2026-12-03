@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createMidtownSignals } from "../app/static/js/midtown-signals.js";
+import { createMidtownSignals, signalPlacement } from "../app/static/js/midtown-signals.js";
 
 function intersection() {
   const signals = createMidtownSignals({ central: { roads: [
@@ -43,4 +43,11 @@ test("vehicles queue behind an occupant and yield to people still crossing", () 
   assert.equal(signals.reserve(junction.key, next, 0, 1, "through"), false);
   signals.endCrossing(junction, walker);
   assert.equal(signals.reserve(junction.key, next, 0, 1, "through"), true);
+});
+
+test("signal pole placement uses the actual approach width", () => {
+  const { junction } = intersection();
+  assert.deepEqual(signalPlacement(junction, junction.approaches[0]), { x: 8.2, z: 4.2, heading: 0 });
+  const other = signalPlacement(junction, junction.approaches[2]);
+  assert.deepEqual(other, { x: 4.2, z: -7.2, heading: Math.PI / 2 });
 });

@@ -3,89 +3,189 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>3D City Exploration | Iron Flight</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <title>Iron Flight | Midtown Manhattan</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/city-view.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/flight-menu.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/armor-collection.css') }}">
   <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/",
-        "rapier": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.3/rapier.mjs"
-      }
-    }
+  {"imports":{
+    "three":"https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js",
+    "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/",
+    "rapier":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.3/rapier.mjs"
+  }}
   </script>
 </head>
 <body class="game-view">
-  <main id="city-arena" aria-busy="true">
-    <canvas id="city" tabindex="0" aria-label="Third-person city exploration"></canvas>
-    <header class="hud-view">
-      <div><p id="city-location">Iron Flight</p><span id="city-status" role="status">Loading city and armor…</span>
-      <progress aria-label="Armor integrity" value="100" max="100"></progress></div>
-      <button class="game-action" id="city-pause" type="button" disabled>Pause</button>
+  <main id="city-arena" aria-busy="true"
+    data-armor-url="{{ url_for('players.armor_collection') }}"
+    data-asset-base="{{ url_for('static', filename='') }}"
+    data-district="{{ url_for('static', filename='midtown/district.json') }}"
+    data-run-url="{{ url_for('players.start_run') }}" data-player="{{ g.player['name'] if g.player else '' }}"
+    data-static="{{ 'true' if config.STATIC_PREVIEW else 'false' }}"
+    data-csrf="{{ csrf_token() if not config.STATIC_PREVIEW else '' }}">
+    <canvas id="city" tabindex="0" aria-label="Third-person Midtown Manhattan gameplay" inert></canvas>
+    <section id="flight-loading" class="loading-screen" aria-labelledby="loading-title">
+      <div class="reactor" aria-hidden="true"></div>
+      <h1 id="loading-title" class="flight-title">IRON FLIGHT</h1>
+      <progress id="loading-progress" max="1" value="0" aria-label="Asset loading progress"></progress>
+      <p id="loading-status" role="status">Connecting to Midtown</p>
+      <button class="menu-button" id="loading-retry" type="button" hidden>Retry loading</button>
+    </section>
+    <section id="flight-menu" class="flight-overlay" aria-labelledby="menu-title" hidden>
+      <div class="menu-panel">
+        <p class="location-label">MIDTOWN MANHATTAN</p>
+        <h1 id="menu-title" class="flight-title">IRON FLIGHT</h1>
+        <nav class="menu-stack" aria-label="Main menu">
+          <button class="menu-button primary" id="flight-play" type="button">Play</button>
+          <button class="menu-button" type="button" data-open="modes">Select Mode</button>
+          {% if not config.STATIC_PREVIEW %}
+          <a class="menu-button" href="{{ url_for('players.history') }}">Player History</a>
+          <a class="menu-button" href="{{ url_for('players.account') }}">My Account</a>
+          {% endif %}
+          <button class="menu-button" type="button" data-open="suits">Hall of Armor</button>
+          <button class="menu-button" type="button" data-open="settings">Settings</button>
+          {% if not config.STATIC_PREVIEW %}
+          {% if g.player %}
+          <form action="{{ url_for('players.sign_out') }}" method="post">
+            <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+            <button class="menu-button" type="submit">Sign Out</button>
+          </form>
+          {% else %}
+          <a class="menu-button" href="{{ url_for('players.sign_in') }}">Sign In</a>
+          {% endif %}
+          {% endif %}
+        </nav>
+      </div>
+    </section>
+    <header class="hud-view" id="flight-hud" hidden>
+      <div>
+        <p id="city-location">Midtown Manhattan</p>
+        <span id="city-status">Grounded</span>
+        <div id="flight-objective"></div>
+      </div>
+      <button class="menu-button" id="city-pause" type="button">Pause</button>
     </header>
     <div id="city-flight-readout" hidden><span id="city-altitude"></span><span id="city-speed"></span></div>
-    <p id="city-hint">WASD move · Drag to look · F take off · Q suit ready</p>
-    <aside id="midtown-credit" hidden><a href="https://data.cityofnewyork.us/d/5zhs-2jue">NYC Open Data</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="{{ url_for('static', filename='midtown/district.json') }}">Data</a></aside>
-    <section id="city-menu" hidden aria-label="Pause menu">
-      <div class="pause-panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
-        <h1 id="pause-title">Paused</h1>
-        <div class="pause-actions"><button class="game-action" id="city-resume" type="button">Resume</button><button class="game-action" id="city-fullscreen" type="button" disabled>Fullscreen</button></div>
-        <label>Graphics <select id="city-quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
-        <label>Camera distance <input id="city-distance" type="range" min="0.8" max="1.6" step="0.05" value="1"></label>
-        <label>Mouse sensitivity <input id="city-sensitivity" type="range" min="0.35" max="2.2" step="0.05" value="1" disabled></label>
-        <nav class="pause-actions" aria-label="Game navigation">
-          <a class="game-action" href="{{ url_for('city_flight') }}?district=midtown">Midtown</a>
-          <a class="game-action" href="{{ url_for('city_flight') }}">Original city</a>
-          <a class="game-action" href="{{ url_for('home') }}">Mode select</a>
+    <p id="city-hint" hidden></p>
+    <section id="city-menu" class="flight-overlay paused-overlay" aria-labelledby="pause-title" hidden>
+      <div class="menu-panel">
+        <h2 id="pause-title">Paused</h2>
+        <nav class="menu-stack" aria-label="Pause menu">
+          <button class="menu-button primary" id="city-resume" type="button">Resume</button>
+          <button class="menu-button" type="button" data-open="modes">Change Mode</button>
+          <button class="menu-button" id="flight-restart" type="button">Restart Activity</button>
+          <button class="menu-button" type="button" data-open="controls">Controls</button>
+          <button class="menu-button" type="button" data-open="suits">Hall of Armor</button>
+          <button class="menu-button" type="button" data-open="settings">Settings</button>
+          <button class="menu-button" id="flight-return" type="button">Return to Main Menu</button>
         </nav>
-        <details><summary>Debug</summary>
-        <label>Armor <select id="city-suit">
-          {% for id, label, file in suits %}
-          <option value="{{ id }}" data-url="{{ url_for('static', filename='models/' + file) }}"{% if id == default_suit %} selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select></label>
-        <label>Helmet exhibit <select id="city-helmet">
-          <option value="">None</option>
-          {% for id, label, file in helmets %}
-          <option value="{{ id }}" data-url="{{ url_for('static', filename='models/' + file) }}">{{ label }}</option>
-          {% endfor %}
-        </select></label>
-
-          <output id="city-perf"></output>
-        </details>
+      </div>
+    </section>
+    <section id="flight-modes" class="flight-overlay paused-overlay" aria-labelledby="modes-title" hidden>
+      <div class="menu-panel">
+        <h2 id="modes-title">Select Mode</h2>
+        <nav class="menu-stack" aria-label="Midtown activities">
+          <button class="menu-button" type="button" data-mode="free">Free Roam <small>Explore Midtown</small></button>
+          <button class="menu-button" type="button" data-mode="flight">Flight Check <small>Climb to 8 m and land at the marker</small></button>
+          <button class="menu-button" type="button" data-mode="training">Suit Training <small>Practice V004 movement and repulsors</small></button>
+          <button class="menu-button" type="button" disabled>Combat <small>Unavailable in Midtown</small></button>
+          <button class="menu-button" type="button" disabled>Patrol <small>Unavailable</small></button>
+          <button class="menu-button" type="button" data-back>Back</button>
+        </nav>
+      </div>
+    </section>
+    <section id="flight-controls" class="flight-overlay paused-overlay" aria-labelledby="controls-title" hidden>
+      <div class="menu-panel">
+        <h2 id="controls-title">Controls</h2>
+        <p>WASD or arrow keys to move. Shift to run or boost. Drag to look, or orbit with J and L.</p>
+        <p>F to take off or land. Space to jump or climb. C to descend. V for precision flight.</p>
+        <p>Q to ready the suit on the ground. Hold E to charge. 1 through 5 trigger suit attacks.</p>
+        <p>R restarts the activity. Esc pauses.</p>
+        <button class="menu-button" type="button" data-back>Back</button>
+      </div>
+    </section>
+    <section id="flight-suits" class="flight-overlay armor-overlay" aria-labelledby="armor-title" hidden>
+      <div class="armor-layout">
+        <div id="armor-stage" class="armor-stage" tabindex="0" aria-label="3D armor preview. Drag or use arrow keys to rotate.">
+          <div id="armor-placeholder" class="armor-placeholder" hidden>Coming Soon</div>
+          <p id="armor-preview-tip" class="armor-preview-tip">Drag or use arrow keys to rotate</p>
+        </div>
+        <div class="armor-info">
+          <p class="location-label" id="armor-title">Hall of Armor</p>
+          <h2 id="armor-mark"></h2>
+          <h3 id="armor-name"></h3>
+          <p id="armor-description"></p>
+          <span id="armor-status"></span>
+          <p id="armor-equipped"></p>
+          <nav class="armor-navigation" aria-label="Suit navigation">
+            <button class="menu-button" id="armor-previous" type="button">Previous</button>
+            <span id="armor-count" aria-live="polite"></span>
+            <button class="menu-button" id="armor-next" type="button">Next</button>
+          </nav>
+          <label id="armor-finish-controls">Finish <select id="armor-finish"></select></label>
+          <div id="armor-demos" class="armor-demos" aria-label="Animation previews">
+            <button class="menu-button" type="button" data-clips="Arm Raise">Activate</button>
+            <button class="menu-button" type="button" data-clips="Hover Stabilization|Hover|Rapid Takeoff|Flight Takeoff">Flight</button>
+            <button class="menu-button" type="button" data-clips="Repulsor Dual">Combat</button>
+          </div>
+          <div id="armor-progress">
+            <progress id="armor-unlock-bar" aria-label="Skin unlock progress"></progress>
+            <p id="armor-requirement"></p>
+          </div>
+          <p id="armor-achievements" aria-label="Mission achievements"></p>
+          <p id="armor-message" role="status"></p>
+          <div class="menu-stack">
+            <button class="menu-button primary" id="armor-equip" type="button" disabled>Equip</button>
+            <button class="menu-button" type="button" data-back>Back</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="flight-settings" class="flight-overlay paused-overlay" aria-labelledby="settings-title" hidden>
+      <div class="menu-panel">
+        <h2 id="settings-title">Settings</h2>
+        <label>Graphics <select id="city-quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+        <label>Pedestrians <select id="city-crowd"><option value="off">Off</option><option value="low" selected>Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+        <label>Vegetation <select id="city-vegetation"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+        <label>Shadows <select id="city-shadows"><option value="auto">Follow graphics</option><option value="off">Off</option><option value="low">Low</option><option value="high">High</option></select></label>
+        <label>Camera distance <input id="city-distance" type="range" min="0.8" max="1.6" step="0.05" value="1"></label>
+        <label>Mouse sensitivity <input id="city-sensitivity" type="range" min="0.35" max="2.2" step="0.05" value="1"></label>
+        <button class="menu-button" id="city-fullscreen" type="button" disabled>Fullscreen</button>
+        <details><summary>Performance</summary><output id="city-perf"></output></details>
+        <p class="credits">City data from <a href="https://www.nyc.gov/site/planning/data-maps/open-data.page">NYC Open Data</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Brick textures from <a href="https://polyhaven.com/a/brick_wall_001">Poly Haven</a>.</p>
+        <button class="menu-button" type="button" data-back>Back</button>
+      </div>
+    </section>
+    <section id="flight-result" class="flight-overlay paused-overlay" aria-labelledby="result-title" hidden>
+      <div class="menu-panel">
+        <h2 id="result-title">{{ flight_mission }}</h2>
+        <p id="result-stats"></p>
+        <p id="result-message" role="status"></p>
+        <div class="menu-stack">
+          <button class="menu-button primary" id="result-save" type="button">Save Result</button>
+          <a class="menu-button" id="result-history" href="{{ url_for('players.history') }}" hidden>Player History</a>
+          {% if not g.player and not config.STATIC_PREVIEW %}
+          <a class="menu-button" href="{{ url_for('players.sign_in') }}">Sign In to Save Future Runs</a>
+          {% endif %}
+          <button class="menu-button" id="result-retry" type="button">Fly Again</button>
+          <button class="menu-button" id="result-return" type="button">Return to Main Menu</button>
+        </div>
       </div>
     </section>
   </main>
+  <script id="armor-catalog" type="application/json">{{ armor_catalog|tojson }}</script>
   <script type="module">
-    const url = new URL(location.href);
-    const midtown = url.searchParams.get("district") === "midtown";
-    document.getElementById("midtown-credit").hidden = !midtown;
-    if (midtown) document.getElementById("city-location").textContent = "Midtown · New York";
-    const suit = document.getElementById("city-suit");
-    const helmet = document.getElementById("city-helmet");
-    const defaultSuit = midtown ? "mark-iii" : "{{ default_suit }}";
-    suit.value = defaultSuit;
-    for (const [key, select] of [["suit", suit], ["helmet", helmet]]) {
-      const saved = url.searchParams.get(key);
-      if (Array.from(select.options).some(option => option.value === saved)) select.value = saved;
-      select.addEventListener("change", () => {
-        if (select.value && select.value !== defaultSuit) url.searchParams.set(key, select.value);
-        else url.searchParams.delete(key);
-        location.assign(url.href);
-      });
+    const retry = document.getElementById("loading-retry");
+    retry.addEventListener("click", () => location.reload());
+    try {
+      const { startCityFlight } = await import("{{ url_for('static', filename='js/city-flight.js') }}");
+      await startCityFlight();
+    } catch (error) {
+      document.getElementById("loading-status").textContent = "Midtown could not load. Check your connection and WebGL, then retry.";
+      document.getElementById("city-arena").setAttribute("aria-busy", "false");
+      retry.hidden = false;
+      console.error(error);
     }
-    import("{{ url_for('static', filename='js/city-flight.js') }}")
-      .then(({ startCityFlight }) => startCityFlight(
-        suit.selectedOptions[0].dataset.url,
-        helmet.selectedOptions[0].dataset.url,
-        midtown ? "{{ url_for('static', filename='midtown/district.json') }}" : null
-      ))
-      .catch(error => {
-        document.getElementById("city-status").textContent =
-          "City Exploration could not load. Try another armor build or check WebGL and your network connection.";
-        console.error(error);
-      });
   </script>
 </body>
 </html>

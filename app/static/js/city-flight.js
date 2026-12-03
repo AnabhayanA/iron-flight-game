@@ -1,46 +1,33 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { createPlayerPhysics, PHYSICS } from "./city-physics.js";
-import { createArmorAnimator } from "./city-armor.js";
-import { buildCity } from "./city-world.js";
+import { createIronMan } from "./iron-man.js";
+import { createArmorCollection, fetchArmorCollection } from "./armor-collection.js";
+import { createFlightMenu } from "./flight-menu.js";
+import { createFlightCheck, LANDING_RADIUS } from "./flight-check.js";
 import { loadAuthoredMidtown } from "./midtown-authored.js";
-import { createSuitEffects } from "./city-suit-effects.js";
 
-const CITY_EDGE = 110;
-const SPAWN = new THREE.Vector3(-20, 0, 8);
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight",
-  "Space", "KeyC", "KeyV", "ShiftLeft", "ShiftRight", "KeyF", "KeyR", "KeyQ", "KeyE", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"]);
+  "Space", "KeyC", "KeyV", "ShiftLeft", "ShiftRight", "KeyF", "KeyR", "KeyQ", "KeyE", "KeyJ", "KeyL", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"]);
 const ATTACKS = { Digit1: "dual", Digit2: "chest", Digit3: "forearm", Digit4: "left", Digit5: "right" };
 
-function createChaseCamera(buildings, trace) {
-  const camera = new THREE.PerspectiveCamera(53, 1, 0.055, trace ? 1400 : 280);
+function createChaseCamera(trace) {
+  const camera = new THREE.PerspectiveCamera(53, 1, 0.055, 1400);
   const target = new THREE.Vector3();
   const direction = new THREE.Vector3();
-  const hit = new THREE.Vector3();
-  const ray = new THREE.Ray();
   const focus = new THREE.Vector3();
   const orbit = new THREE.Vector3();
   const shoulderRay = new THREE.Vector3();
   const sight = new THREE.Vector3();
-  const obstacles = buildings.map(({ minX, minZ, maxX, maxZ, height }) => new THREE.Box3(
-    new THREE.Vector3(minX - 0.22, -0.22, minZ - 0.22),
-    new THREE.Vector3(maxX + 0.22, height + 0.22, maxZ + 0.22)
-  ));
   let yaw = 0, pitch = 0.22, targetYaw = 0, targetPitch = pitch, distance = 3.05;
   let desiredZoom = 1, follow = 3.05, shoulder = 0.64, fov = 54;
   let clearancePitch = 0;
 
   function clearance(angle, elevation, preferred) {
     direction.set(Math.sin(angle) * Math.cos(elevation), Math.sin(elevation), Math.cos(angle) * Math.cos(elevation));
-    ray.set(target, direction);
     let available = preferred;
     if (direction.y < 0) available = Math.min(available, (target.y - 0.30) / -direction.y);
-    if (trace) available = trace(target, direction, available);
-    for (const wall of obstacles) {
-      if (wall.containsPoint(target)) continue;
-      if (ray.intersectBox(wall, hit)) available = Math.min(available, target.distanceTo(hit) - 0.025);
-    }
+    available = trace(target, direction, available);
     return Math.max(0.07, available);
   }
 
@@ -82,7 +69,7 @@ function createChaseCamera(buildings, trace) {
     orbit.x += Math.cos(yaw) * shoulder;
     orbit.z -= Math.sin(yaw) * shoulder;
     const span = orbit.length();
-    if (trace && span > 0.001) {
+    if (span > 0.001) {
       shoulderRay.copy(orbit).multiplyScalar(1 / span);
       orbit.multiplyScalar(trace(target, shoulderRay, span) / span);
     }
@@ -117,20 +104,7 @@ function createChaseCamera(buildings, trace) {
   };
 }
 
-function fitModel(asset, parent, targetHeight, rotation) {
-  const bounds = new THREE.Box3().setFromObject(asset);
-  const center = bounds.getCenter(new THREE.Vector3());
-  const height = bounds.max.y - bounds.min.y;
-  if (!Number.isFinite(height) || height <= 0) throw new Error("Invalid model bounds");
-  const model = new THREE.Group();
-  model.add(asset);
-  asset.position.sub(new THREE.Vector3(center.x, bounds.min.y, center.z));
-  model.rotation.y = rotation;
-  model.scale.setScalar(targetHeight / height);
-  parent.add(model);
-}
-
-export async function startCityFlight(modelUrl, helmetUrl, midtownUrl) {
+export async function startCityFlight() {
   const canvas = document.getElementById("city");
   const status = document.getElementById("city-status");
   const altitude = document.getElementById("city-altitude");
@@ -138,33 +112,47 @@ export async function startCityFlight(modelUrl, helmetUrl, midtownUrl) {
   const sensitivity = document.getElementById("city-sensitivity");
   const fullscreen = document.getElementById("city-fullscreen");
   const arena = document.getElementById("city-arena");
-  const menu = document.getElementById("city-menu");
-  const pause = document.getElementById("city-pause");
-  const resume = document.getElementById("city-resume");
   const quality = document.getElementById("city-quality");
+  const crowd = document.getElementById("city-crowd");
+  const vegetation = document.getElementById("city-vegetation");
+  const shadows = document.getElementById("city-shadows");
   const distance = document.getElementById("city-distance");
   const readout = document.getElementById("city-flight-readout");
   const hint = document.getElementById("city-hint");
   const perf = document.getElementById("city-perf");
 
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  const loading = document.getElementById("flight-loading");
+  const loadingBar = document.getElementById("loading-progress");
+  const loadingStatus = document.getElementById("loading-status");
+  const steps = {
+    city: [40, "Midtown environment"], armor: [24, "V004 armor and animations"],
+    collision: [12, "Building collision"], streets: [8, "Street and traffic data"],
+    diff: [3, "Brick color texture"], nor_gl: [3, "Brick normal texture"],
+    rough: [3, "Brick roughness texture"], physics: [6, "Flight physics"], scene: [1, "Scene ready"]
+  };
+  const progress = {};
+  function loadProgress(key, value) {
+    progress[key] = value;
+    loadingBar.value = Object.entries(progress).reduce((sum, [name, fraction]) =>
+      sum + steps[name][0] * fraction / 100, 0);
+    const pending = Object.keys(steps).find(name => progress[name] !== 1);
+    loadingStatus.textContent = pending ? "Loading " + steps[pending][1] : "Midtown ready";
+  }
+
+  // Midtown's baked road layers are millimeters apart, even in skyline views.
+  const renderer = new THREE.WebGLRenderer({
+    canvas, antialias: true, powerPreference: "high-performance", logarithmicDepthBuffer: true
+  });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = midtownUrl ? 0.91 : 1.04;
+  renderer.toneMappingExposure = 0.91;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(midtownUrl ? 0x92b2c9 : 0xaec4d0);
-  scene.fog = new THREE.FogExp2(midtownUrl ? 0x9caeb9 : 0xaec4d0, midtownUrl ? 0.0011 : 0.007);
-  scene.add(new THREE.HemisphereLight(0xe2ecfb, 0x8f8271, midtownUrl ? 1.12 : 1.65));
-  const room = new RoomEnvironment();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(room, 0.05).texture;
-  scene.environmentIntensity = midtownUrl ? 0.50 : 0.20;
-  room.dispose();
-  pmrem.dispose();
-
+  scene.background = new THREE.Color(0x92b2c9);
+  scene.fog = new THREE.FogExp2(0x9caeb9, 0.0011);
+  scene.add(new THREE.HemisphereLight(0xe2ecfb, 0x8f8271, 1.12));
   const sun = new THREE.DirectionalLight(0xffebd6, 2.55);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -173,106 +161,121 @@ export async function startCityFlight(modelUrl, helmetUrl, midtownUrl) {
   sun.shadow.bias = -0.00012;
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun, sun.target);
-  const sunOffset = midtownUrl ? new THREE.Vector3(-45, 35, 32) : new THREE.Vector3(-20, 52, 17);
-
-  const midtown = midtownUrl ? await loadAuthoredMidtown(scene, midtownUrl, renderer) : null;
-  const { solids, buildings } = midtown ? { solids: [], buildings: [] } : buildCity(scene);
-  const spawn = midtown?.spawn || SPAWN;
-  const loader = new GLTFLoader();
-  const [physics, { scene: armor, animations }, helmet] = await Promise.all([
-    createPlayerPhysics(solids, midtown?.edge || CITY_EDGE, midtown ? 495 : 90, Boolean(midtown)),
-    loader.loadAsync(modelUrl),
-    helmetUrl ? loader.loadAsync(helmetUrl) : null
+  const sunOffset = new THREE.Vector3(-45, 35, 32);
+  const [midtown, physics, character, collection] = await Promise.all([
+    loadAuthoredMidtown(scene, arena.dataset.district, renderer, loadProgress),
+    createPlayerPhysics([], 730, 495, true).then(value => { loadProgress("physics", 1); return value; }),
+    createIronMan(scene, { onProgress(event) {
+      if (event.lengthComputable) loadProgress("armor", 0.95 * event.loaded / event.total);
+    } }).then(value => { loadProgress("armor", 1); return value; }),
+    arena.dataset.player ? fetchArmorCollection(arena).catch(() => null) : null
   ]);
+  const room = new RoomEnvironment();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(room, 0.05).texture;
+  scene.environmentIntensity = 0.50;
+  room.dispose();
+  pmrem.dispose();
 
-  if (helmet) {
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.48, 1.06, 24),
-      new THREE.MeshStandardMaterial({ color: 0x343b45, roughness: 0.7 }));
-    pedestal.position.set(spawn.x + 1.15, 0.53, spawn.z + 0.45);
-    pedestal.castShadow = true;
-    scene.add(pedestal);
-    const display = new THREE.Group();
-    display.position.set(pedestal.position.x, 1.06, pedestal.position.z);
-    fitModel(helmet.scene, display, 0.53, 0);
-    scene.add(display);
-  }
-
-  const suit = new THREE.Group();
-  const alignment = new THREE.Group();
-  // The authored suits face +Z, while the city controller moves toward -Z.
-  fitModel(armor, alignment, PHYSICS.halfHeight * 2, Math.PI);
-  suit.add(alignment);
-  const armorMaterials = new Set();
-  armor.traverse(node => {
-    if (node.isMesh) {
-      if (node.isSkinnedMesh) node.frustumCulled = false;
-      node.castShadow = true;
-      node.receiveShadow = true;
-      for (const material of Array.isArray(node.material) ? node.material : [node.material]) armorMaterials.add(material);
-    }
-  });
-  for (const material of armorMaterials) {
-    // These untextured export materials lack authored tangent data. Keep the
-    // lacquer, clearcoat, and metal values and use an isotropic highlight.
-    if (material.isMeshPhysicalMaterial) material.anisotropy = 0;
-  }
-  const animate = createArmorAnimator(armor, alignment, animations);
-  const effects = createSuitEffects(armor, scene);
-  scene.add(suit);
-
-  const chase = createChaseCamera(buildings, midtown ? physics.trace : null);
+  const { suit } = character;
+  const { spawn } = midtown;
+  const chase = createChaseCamera(physics.trace);
   const { camera } = chase;
   const keys = new Set();
   let previousTime = null;
   let accumulator = 0;
   let drag = null;
-  let paused = false;
+  let paused = true;
+  let activity = null;
+  let finishedFlight = null;
+  let settleTime = 0;
+  let activeMode = "free";
+  const objective = document.getElementById("flight-objective");
+  const marker = new THREE.Mesh(
+    new THREE.RingGeometry(LANDING_RADIUS - 0.18, LANDING_RADIUS, 48),
+    new THREE.MeshBasicMaterial({ color: 0x9bf3ff, side: THREE.DoubleSide, depthWrite: false })
+  );
+  marker.rotation.x = -Math.PI / 2;
+  marker.position.copy(spawn);
+  marker.position.y += 0.06;
+  marker.visible = false;
+  scene.add(marker);
   let ready = false;
   let frameCount = 0, sampleTime = 0;
   const presets = {
     low: [0.60, 0, 400], medium: [0.78, 1024, 610], high: [1, 1536, 745], ultra: [1.25, 2048, 875]
   };
 
-  function setPaused(value) {
-    paused = value;
-    canvas.inert = value;
-    menu.hidden = !value;
-    keys.clear();
-    accumulator = 0;
-    previousTime = null;
-    if (value) resume.focus();
-    else canvas.focus();
-  }
+  let rendered = false;
+  let screen = "loading";
+  const catalog = JSON.parse(document.getElementById("armor-catalog").textContent);
+  const armor = createArmorCollection(arena, catalog, collection, character, renderer, scene.environment);
+  const menu = createFlightMenu(arena, {
+    onPause(value) {
+      paused = value;
+      keys.clear();
+      drag = null;
+      accumulator = 0;
+      previousTime = null;
+      if (paused) renderer.setAnimationLoop(null);
+      else renderer.setAnimationLoop(frame);
+    },
+    onScreen(next) {
+      const leavingSuits = screen === "suits" && next !== "suits";
+      screen = next;
+      armor.screen(next);
+      if (leavingSuits && paused) renderer.render(scene, camera);
+    },
+    onStart(mode, runId, failed) {
+      activeMode = mode;
+      finishedFlight = null;
+      settleTime = 0;
+      reset();
+      marker.visible = mode === "flight";
+      activity = mode === "flight" ? createFlightCheck(spawn, runId) : null;
+      objective.textContent = activity?.objective || (mode === "training" ? "Practice flight and suit attacks" : "");
+      if (failed) objective.textContent += " · Offline run";
+    }
+  });
 
   function applyQuality() {
-    const [, shadow, range] = presets[quality.value];
+    const [, defaultShadow, range] = presets[quality.value];
+    const shadow = shadows.value === "auto" ? defaultShadow : { off: 0, low: 768, high: 1536 }[shadows.value];
+    midtown.setDensity(crowd.value, vegetation.value);
     renderer.shadowMap.enabled = shadow > 0;
     if (shadow && sun.shadow.mapSize.x !== shadow) {
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
       sun.shadow.mapSize.set(shadow, shadow);
     }
-    midtown?.setRange(range);
-    midtown?.update(physics.current, physics);
+    midtown.setRange(range);
+    midtown.update(physics.current, physics);
     resize();
-    if (paused) renderer.render(scene, camera);
+    if (paused && rendered) renderer.render(scene, camera);
   }
 
-  pause.addEventListener("click", () => setPaused(true));
-  resume.addEventListener("click", () => setPaused(false));
-  quality.addEventListener("change", applyQuality);
+  for (const control of [quality, crowd, vegetation, shadows]) {
+    const key = control === quality ? "iron-flight-graphics" : "iron-flight-" + control.id;
+    try {
+      const saved = localStorage.getItem(key);
+      if ([...control.options].some(option => option.value === saved)) control.value = saved;
+    } catch {}
+    control.addEventListener("change", () => {
+      try { localStorage.setItem(key, control.value); } catch {}
+      applyQuality();
+    });
+  }
   distance.addEventListener("input", () => chase.setZoom(Number(distance.value)));
 
   function reset() {
     physics.reset(spawn.x, spawn.y, spawn.z);
-    animate.reset();
-    effects.reset();
+    character.reset();
     ready = false;
-    midtown?.update(spawn, physics);
-    chase.reset(midtown?.heading);
+    midtown.update(spawn, physics);
+    chase.reset(midtown.heading);
     keys.clear();
     suit.position.copy(spawn);
-    suit.rotation.y = midtown?.heading || 0;
+    suit.rotation.y = midtown.heading || 0;
     chase.update(0, suit.position, physics, true);
   }
 
@@ -287,15 +290,17 @@ export async function startCityFlight(modelUrl, helmetUrl, midtownUrl) {
     }
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    armor.render();
   }
 
+  document.getElementById("flight-suits").addEventListener("scroll", armor.render);
   new ResizeObserver(resize).observe(canvas);
   window.addEventListener("resize", resize);
   resize();
   document.addEventListener("keydown", event => {
     if (event.code === "Escape" && !event.repeat) {
       event.preventDefault();
-      setPaused(!paused);
+      menu.escape();
       return;
     }
     if (paused || !MOVE_KEYS.has(event.code) || event.target.closest?.("a, button, input, select")
@@ -303,10 +308,13 @@ export async function startCityFlight(modelUrl, helmetUrl, midtownUrl) {
     event.preventDefault();
     keys.add(event.code);
     if (event.repeat) return;
-    if (event.code === "KeyR") reset();
+    if (event.code === "KeyR") menu.restart();
     if (event.code === "KeyQ" && !physics.flying) ready = !ready;
     const attack = ATTACKS[event.code];
-    if (ready && attack) animate.attack(attack, () => effects.fire(attack, suit.rotation.y, physics.trace));
+    if (ready && attack) character.attack(attack, () => {
+      character.fire(attack, physics.trace);
+      midtown.alertPedestrians(suit.position);
+    });
     if (event.code === "KeyF") ready = false;
     if (event.code === "KeyF") physics.toggleFlight();
     if (event.code === "Space" && !physics.flying) physics.jump();
@@ -320,7 +328,7 @@ export async function startCityFlight(modelUrl, helmetUrl, midtownUrl) {
   });
 
   canvas.addEventListener("pointerdown", event => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (paused || !event.isPrimary || event.button !== 0) return;
     canvas.focus();
     canvas.setPointerCapture(event.pointerId);
     drag = { x: event.clientX, y: event.clientY };
@@ -347,30 +355,38 @@ export async function startCityFlight(modelUrl, helmetUrl, midtownUrl) {
 
   reset();
   applyQuality();
-  pause.disabled = false;
+  renderer.render(scene, camera);
+  rendered = true;
+  loadProgress("scene", 1);
   arena.setAttribute("aria-busy", "false");
-  renderer.setAnimationLoop(time => {
+  menu.show("main");
+  loading.classList.add("departing");
+  setTimeout(() => { loading.hidden = true; }, 350);
+
+  function frame(time) {
     if (paused) return;
     const rawDt = previousTime === null ? 0 : (time - previousTime) / 1000;
     const dt = Math.min(PHYSICS.maxFrame, rawDt);
     previousTime = time;
-    midtown?.update(physics.current, physics);
+    midtown.update(physics.current, physics);
+    const orbit = Number(keys.has("KeyL")) - Number(keys.has("KeyJ"));
+    if (orbit) chase.orbit(orbit * dt, 0, 1.75);
     accumulator += dt;
     while (accumulator >= PHYSICS.step) {
       accumulator -= PHYSICS.step;
       physics.tick(keys, chase.yaw, 0);
     }
     suit.position.lerpVectors(physics.previous, physics.current, accumulator / PHYSICS.step);
-    animate(dt, suit, physics, ready && keys.has("KeyE"));
-    midtown?.animate(dt, suit.position);
+    physics.takeImpact();
+    character.update(dt, physics, { ready, charging: keys.has("KeyE"), autoHeading: true });
     chase.update(dt, suit.position, physics, false, ready);
-    effects(dt, physics, ready, keys.has("KeyE"), alignment.rotation.z);
-    sun.target.position.set(suit.position.x, Math.min(midtown ? 475 : 43, Math.max(0, suit.position.y)), suit.position.z);
+    midtown.animate(dt, suit.position, physics, camera);
+    sun.target.position.set(suit.position.x, Math.min(475, Math.max(0, suit.position.y)), suit.position.z);
     sun.position.copy(sun.target.position).add(sunOffset);
     const movement = physics.landing ? "Landing" : physics.flying ? "In flight" : physics.grounded ? (ready ? "Suit ready" : "Grounded") : "Airborne";
     readout.hidden = !physics.flying;
-    const controls = physics.flying ? "WASD steer · Shift boost · V precision · Space climb · C descend · F land"
-      : ready ? "Hold E charge · 1 Dual · 2 Chest · 3 Forearm · 4 Left · 5 Right · Q stand down" : "WASD move · Drag to look · F take off · Q suit ready";
+    const controls = activeMode === "training" && ready ? "E charge · 1–5 attack · Q stand down"
+      : physics.flying ? "Space climb · C descend · F land · Esc pause" : "WASD move · F take off · Esc pause";
     if (hint.textContent !== controls) hint.textContent = controls;
     if (status.textContent !== movement) status.textContent = movement;
     const height = "Altitude " + Math.max(0, Math.round(physics.current.y)) + " m";
@@ -378,6 +394,24 @@ export async function startCityFlight(modelUrl, helmetUrl, midtownUrl) {
     const rate = Math.round(physics.velocity.length() * 3.6) + " km/h";
     if (rate !== speed.textContent) speed.textContent = rate;
     renderer.render(scene, camera);
+    if (activity) {
+      if (objective.textContent !== activity.objective) objective.textContent = activity.objective;
+      const result = activity.update(rawDt, physics);
+      if (result) {
+        activity = null;
+        marker.visible = false;
+        objective.textContent = result.completed ? "Landing complete" : "Time expired";
+        finishedFlight = result;
+        settleTime = result.completed ? 1.1 : 0;
+      }
+    }
+    if (finishedFlight) {
+      settleTime -= dt;
+      if (settleTime <= 0) {
+        menu.complete(finishedFlight);
+        finishedFlight = null;
+      }
+    }
     if (rawDt > 0) { frameCount++; sampleTime += rawDt; }
     if (sampleTime >= 2) {
       const { render, memory } = renderer.info;
@@ -385,9 +419,9 @@ export async function startCityFlight(modelUrl, helmetUrl, midtownUrl) {
       perf.textContent = Math.round(frameCount / sampleTime) + " FPS · " +
         (sampleTime * 1000 / frameCount).toFixed(1) + " ms/frame · " + canvas.width + " × " + canvas.height +
         " · " + render.calls + " draws · " + render.triangles.toLocaleString() + " triangles · " +
-        memory.geometries + " geometries · " + memory.textures + " textures" +
+        memory.geometries + " geometries · " + memory.textures + " textures · " + midtown.activePedestrians + " pedestrians" +
         (heap ? " · " + Math.round(heap / 1048576) + " MiB JS heap" : "");
       frameCount = sampleTime = 0;
     }
-  });
+  }
 }
