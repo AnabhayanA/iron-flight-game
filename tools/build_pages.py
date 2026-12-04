@@ -1,5 +1,6 @@
 """Export the Flask templates and runtime assets for GitHub Pages."""
 import argparse
+import hashlib
 import shutil
 from pathlib import Path
 import sys
@@ -12,6 +13,10 @@ from app import create_app
 
 def build(destination: Path, base: str) -> None:
     app = create_app({"STATIC_PREVIEW": True, "PAGES_BUILD": True})
+    static = ROOT / "app" / "static"
+    entry = static / "js" / "city-flight.js"
+    revision = hashlib.sha256(entry.read_bytes()).hexdigest()[:12]
+    entry_name = f"city-flight.{revision}.js"
     pages = [("/", "index.html"), ("/city", "city/index.html"),
              ("/architecture-lab/", "architecture-lab/index.html"), ("/city", "preview/v3/index.html")]
     with app.test_client() as client:
@@ -25,11 +30,13 @@ def build(destination: Path, base: str) -> None:
             markup = response.get_data(as_text=True)
             markup = markup.replace(f'href="{base}/city"', f'href="{base}/city/"')
             markup = markup.replace(f'href="{base}/city?', f'href="{base}/city/?')
+            markup = markup.replace(f"/static/js/{entry.name}", f"/static/js/{entry_name}")
             output.write_text(markup, encoding="utf-8")
 
-    static = ROOT / "app" / "static"
     for name in ("js", "css", "environment-assets", "vendor"):
         shutil.copytree(static / name, destination / "static" / name, dirs_exist_ok=True)
+    exported_entry = destination / "static" / "js" / entry.name
+    exported_entry.replace(exported_entry.with_name(entry_name))
     for name in (
         "armor-catalog.json",
         "midtown/district.json",
