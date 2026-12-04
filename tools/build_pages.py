@@ -33,7 +33,7 @@ def build(destination: Path, base: str) -> None:
             markup = markup.replace(f"/static/js/{entry.name}", f"/static/js/{entry_name}")
             output.write_text(markup, encoding="utf-8")
 
-    for name in ("js", "css", "environment-assets", "vendor"):
+    for name in ("js", "css", "environment-assets", "vendor", "cinematic"):
         shutil.copytree(static / name, destination / "static" / name, dirs_exist_ok=True)
     exported_entry = destination / "static" / "js" / entry.name
     exported_entry.replace(exported_entry.with_name(entry_name))

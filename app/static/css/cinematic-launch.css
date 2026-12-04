@@ -1,0 +1,161 @@
+.cinematic-launch #flight-menu,
+.cinematic-launch #flight-loading {
+  isolation: isolate;
+  padding: clamp(24px, 6vw, 100px);
+  background: #110d10;
+}
+.cinematic-launch .menu-armor,
+.cinematic-launch .loading-art,
+.cinematic-launch .loading-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 70% 50%;
+  pointer-events: none;
+  z-index: -3;
+}
+.cinematic-launch #flight-menu::before,
+.cinematic-launch #flight-loading::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  z-index: -2;
+  background: linear-gradient(90deg, #0a080bed 0%, #0a080bb8 31%, #0a080b16 68%),
+              linear-gradient(0deg, #08060bcf, transparent 35%);
+}
+.cinematic-launch #flight-menu .menu-panel {
+  width: min(100%, 540px);
+  margin-block: auto;
+}
+.cinematic-launch .location-label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 16px;
+  color: #f2bc80;
+  font-size: .72rem;
+  letter-spacing: .24em;
+}
+.cinematic-launch .location-label::before {
+  content: "";
+  inline-size: 36px;
+  block-size: 2px;
+  background: #e44939;
+  box-shadow: 0 0 15px #f1533773;
+}
+.cinematic-launch #menu-title {
+  margin: 0 0 clamp(18px, 3vh, 30px);
+  font: italic 950 clamp(3.25rem, 9vw, 8.1rem)/.79 system-ui, sans-serif;
+  letter-spacing: -.078em;
+  text-shadow: 3px 5px 26px #09070acc;
+}
+.cinematic-launch #menu-title span { display: block; }
+.cinematic-launch #menu-title span+span { color: #ea6950; }
+.cinematic-launch #flight-menu .menu-stack {
+  width: min(100%, 265px);
+  gap: 2px;
+}
+.cinematic-launch #flight-menu .menu-button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  min-height: 35px;
+  padding: 6px 12px 6px 0;
+  border: 0;
+  background: transparent;
+  color: #ddd3cb;
+  font-size: .89rem;
+  letter-spacing: .025em;
+  transition: color .18s ease, background-color .18s ease;
+}
+.cinematic-launch #flight-menu .menu-button::before {
+  content: "";
+  width: 13px;
+  height: 2px;
+  flex: 0 0 13px;
+  background: #ec6f55;
+  opacity: 0;
+  transform: scaleX(.25);
+  transform-origin: left;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.cinematic-launch #flight-menu .menu-button.primary {
+  color: #ffbc99;
+  font-size: 1.14rem;
+}
+.cinematic-launch #flight-menu .menu-button.primary::before,
+.cinematic-launch #flight-menu .menu-button:hover::before,
+.cinematic-launch #flight-menu .menu-button:focus-visible::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+.cinematic-launch #flight-menu .menu-button:hover,
+.cinematic-launch #flight-menu .menu-button:focus-visible {
+  color: #fff0de;
+  background: #a64e381f;
+}
+.cinematic-launch #flight-menu .menu-button:focus-visible {
+  outline: 1px solid #f8be91;
+  outline-offset: 2px;
+}
+.cinematic-launch #flight-loading {
+  align-items: start;
+  justify-content: end;
+  transition: opacity .32s ease;
+}
+.cinematic-launch .loading-art { overflow: hidden; }
+.cinematic-launch .loading-art img { opacity: 0; transition: opacity .55s ease; }
+.cinematic-launch .loading-art img.is-visible { opacity: 1; }
+.cinematic-launch .loading-copy { width: min(100%, 420px); }
+.cinematic-launch .loading-copy .reactor {
+  width: 32px;
+  margin-bottom: 15px;
+  border-width: 2px;
+  box-shadow: 0 0 22px #73bbf46e;
+}
+.cinematic-launch #loading-title { font-style: italic; margin-bottom: 17px; }
+.cinematic-launch #loading-progress { width: 100%; accent-color: #fb886a; }
+.cinematic-launch #loading-status { text-align: start; margin: 10px 0; }
+.cinematic-launch .cinematic-tip { min-height: 2.8em; font-size: .87rem; color: #ead1bb; }
+.cinematic-launch #city:not([inert]) { animation: cinematic-enter .30s ease-out; }
+@keyframes cinematic-enter { from { opacity: .35; } to { opacity: 1; } }
+/* A soft falloff keeps the suit's red edge light and gives the menu its own space. */
+.cinematic-launch #flight-menu::before {
+  background: linear-gradient(90deg,#09070bee 0%,#09070b91 33%,transparent 66%),
+              radial-gradient(ellipse at 71% 38%,transparent 18%,#0b060936 70%,#080609b5),
+              linear-gradient(0deg,#090609c4,transparent 40%);
+}
+.cinematic-launch #flight-menu .menu-armor { object-position: 74% center; }
+@media (max-width: 660px) and (orientation: portrait) {
+  .cinematic-launch #flight-menu {
+    align-items: end;
+    padding: 22px max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  }
+  .cinematic-launch #flight-menu .menu-armor {
+    height: 64%;
+    object-position: 76% 36%;
+  }
+  .cinematic-launch #flight-menu::before {
+    background: linear-gradient(0deg,#110d10 38%,#110d1050 69%,#110d100d 90%),
+                linear-gradient(90deg,#09070b66,transparent 65%);
+  }
+  .cinematic-launch #flight-menu .menu-panel { margin-block: auto 0; }
+  .cinematic-launch #flight-menu .menu-button { min-height: 44px; }
+  .cinematic-launch #menu-title { margin-bottom: 14px; }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .cinematic-launch #flight-menu { padding-block: 16px; }
+  .cinematic-launch #menu-title { font-size: clamp(2.2rem, 7.5vh, 4.2rem); margin-bottom: 12px; }
+  .cinematic-launch #flight-menu .location-label { margin-bottom: 12px; }
+  .cinematic-launch #flight-menu .menu-button { min-height: 32px; padding-block: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinematic-launch .loading-art img, .cinematic-launch #flight-loading { transition: none; }
+  .cinematic-launch #city:not([inert]) { animation: none; }
+  .cinematic-launch #flight-menu .menu-button,
+  .cinematic-launch #flight-menu .menu-button::before { transition: none; }
+}
