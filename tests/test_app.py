@@ -94,6 +94,8 @@ def test_pages_build_uses_repository_subpath(tmp_path):
     assert "Player History" not in index.split('id="flight-hud"')[0]
     entry, = (tmp_path / "static" / "js").glob("city-flight.*.js")
     assert f"/iron-flight-game/static/js/{entry.name}" in city
+    legacy_entry = entry.with_name("city-flight.js").read_text(encoding="utf-8")
+    assert f'export {{ startCityFlight }} from "./{entry.name}";' in legacy_entry
     preview = (tmp_path / "preview" / "v3" / "index.html").read_text(encoding="utf-8")
     assert f"/iron-flight-game/static/js/{entry.name}" in preview
     assert 'data-world="v3"' in preview

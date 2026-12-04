@@ -37,6 +37,8 @@ def build(destination: Path, base: str) -> None:
         shutil.copytree(static / name, destination / "static" / name, dirs_exist_ok=True)
     exported_entry = destination / "static" / "js" / entry.name
     exported_entry.replace(exported_entry.with_name(entry_name))
+    # Older cached HTML still imports the original entry URL.
+    exported_entry.write_text(f'export {{ startCityFlight }} from "./{entry_name}";\n', encoding="utf-8")
     for name in (
         "armor-catalog.json",
         "midtown/district.json",
