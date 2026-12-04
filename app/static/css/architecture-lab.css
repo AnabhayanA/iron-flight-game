@@ -1,0 +1,22 @@
+:root{font-family:system-ui,sans-serif;color-scheme:dark;background:#161a1c;color:#e8e5dc}
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;grid-template-rows:auto 1fr}
+[hidden]{display:none!important}
+header nav{text-align:right;line-height:1.55}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid #363c3e}
+header span{font-size:.68rem;font-weight:750;letter-spacing:.17em;color:#d2b58b}h1{font-size:1.35rem;margin:2px 0}a{color:#d2b58b;font-size:.84rem}
+main{display:grid;grid-template-columns:minmax(0,1fr) 250px;min-height:0}#viewport{position:relative;min-height:510px;overflow:hidden;background:#8293a0;touch-action:none}
+canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+aside{border-left:1px solid #363c3e;padding:6px 17px;overflow:auto}section{padding:13px 0;border-bottom:1px solid #363c3e}
+h2,h3,p{margin:0 0 8px}h2{font-size:1rem}h3{font-size:.82rem}p,label{font-size:.77rem;line-height:1.5;color:#bfc4c2}
+button,select{background:#23292b;color:#e8e5dc;border:1px solid #4d5859;border-radius:3px;padding:7px;font:inherit}
+button{cursor:pointer;font-size:.77rem}button[aria-pressed=true]{border-color:#d2b58b;color:#ffe0aa;background:#3a352c}
+.cameras{display:grid;grid-template-columns:1fr 1fr;gap:5px}label{display:grid;gap:4px;margin:8px 0}.check{display:flex;align-items:center;gap:7px}
+#lab-stats,#adapter{white-space:pre-line;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#traversal-report{white-space:pre-line;font-variant-numeric:tabular-nums;color:#f0dfbe}
+#population-count{white-space:pre-line}
+#load-status,.gestures{position:absolute;z-index:1;left:12px;background:#171b20df;color:#f2eee4;padding:5px 8px}.gestures{bottom:4px;pointer-events:none}
+#lab-fullscreen{position:absolute;z-index:2;top:12px;right:12px}
+#viewport:fullscreen{width:100%;height:100%;background:#111820}
+#viewport.environment-viewport{background:#111820}
+@media(min-width:701px){body{height:100dvh}#viewport{min-height:0}section{padding:9px 0}}
+@media(max-width:700px){main{grid-template-columns:1fr}#viewport{min-height:60dvh}aside{border-left:0}}

@@ -140,10 +140,13 @@ export async function startCityFlight() {
   }
 
   // Midtown's baked road layers are millimeters apart, even in skyline views.
+  const useV3 = arena.dataset.world === "v3";
+  const profileMode = useV3 && new URLSearchParams(location.search).get("profile");
+  const fixedProfile = profileMode === "720";
   const renderer = new THREE.WebGLRenderer({
-    canvas, antialias: true, powerPreference: "high-performance", logarithmicDepthBuffer: true
+    canvas, antialias: true, powerPreference: "high-performance", logarithmicDepthBuffer: !useV3
   });
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !useV3;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 0.91;
@@ -163,19 +166,26 @@ export async function startCityFlight() {
   scene.add(sun, sun.target);
   const sunOffset = new THREE.Vector3(-45, 35, 32);
   const [midtown, physics, character, collection] = await Promise.all([
-    loadAuthoredMidtown(scene, arena.dataset.district, renderer, loadProgress),
-    createPlayerPhysics([], 730, 495, true).then(value => { loadProgress("physics", 1); return value; }),
+    useV3 ? import("./midtown-v3.js").then(({loadMidtownV3}) => loadMidtownV3(scene,renderer,loadProgress))
+      : loadAuthoredMidtown(scene, arena.dataset.district, renderer, loadProgress),
+    createPlayerPhysics([], useV3 ? 229 : 730, useV3 ? 225 : 495, true).then(value => { loadProgress("physics", 1); return value; }),
     createIronMan(scene, { onProgress(event) {
       if (event.lengthComputable) loadProgress("armor", 0.95 * event.loaded / event.total);
     } }).then(value => { loadProgress("armor", 1); return value; }),
     arena.dataset.player ? fetchArmorCollection(arena).catch(() => null) : null
   ]);
-  const room = new RoomEnvironment();
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(room, 0.05).texture;
-  scene.environmentIntensity = 0.50;
-  room.dispose();
-  pmrem.dispose();
+  if (useV3) {
+    scene.environment = midtown.daylight;
+    scene.environmentIntensity = .37;
+    sun.intensity = 2.42;
+  } else {
+    const room = new RoomEnvironment();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(room, 0.05).texture;
+    scene.environmentIntensity = 0.50;
+    room.dispose();
+    pmrem.dispose();
+  }
 
   const { suit } = character;
   const { spawn } = midtown;
@@ -240,7 +250,7 @@ export async function startCityFlight() {
 
   function applyQuality() {
     const [, defaultShadow, range] = presets[quality.value];
-    const shadow = shadows.value === "auto" ? defaultShadow : { off: 0, low: 768, high: 1536 }[shadows.value];
+    const shadow = shadows.value === "auto" ? (useV3 ? 0 : defaultShadow) : { off: 0, low: 768, high: 1536 }[shadows.value];
     midtown.setDensity(crowd.value, vegetation.value);
     renderer.shadowMap.enabled = shadow > 0;
     if (shadow && sun.shadow.mapSize.x !== shadow) {
@@ -279,11 +289,20 @@ export async function startCityFlight() {
     chase.update(0, suit.position, physics, true);
   }
 
+  let adaptiveScale = 1, adaptationTime = 0, slowFrames = 0, observedFrames = 0, goodWindows = 0;
   function resize() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     if (!width || !height) return;
-    const ratio = Math.min(Math.max(window.devicePixelRatio || 1, 1) * presets[quality.value][0], 2560 / width, 1440 / height);
+    if (fixedProfile) {
+      renderer.setPixelRatio(1);
+      renderer.setSize(1280,720,false);
+      camera.aspect = 1280/720;
+      camera.updateProjectionMatrix();
+      armor.render();
+      return;
+    }
+    const ratio = Math.min(Math.max(window.devicePixelRatio || 1, 1) * presets[quality.value][0], (useV3 ? 1280 : 2560) / width, (useV3 ? 720 : 1440) / height) * adaptiveScale;
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     if (canvas.width !== Math.floor(width * ratio) || canvas.height !== Math.floor(height * ratio)) {
       renderer.setSize(width, height, false);
@@ -353,11 +372,22 @@ export async function startCityFlight() {
     });
   }
 
+  const profile = (profileMode === "1" || fixedProfile)
+    ? (await import("./midtown-live-profile.js")).createMidtownProfile(renderer,perf) : null;
+
   reset();
   applyQuality();
+  if (useV3) {
+    midtown.animate(0,suit.position,physics,camera);
+    const compileStarted = performance.now();
+    await renderer.compileAsync(scene,camera);
+    perf.dataset.compileMs = (performance.now()-compileStarted).toFixed(1);
+    perf.dataset.assetsMs = midtown.assetMs.toFixed(1);
+  }
   renderer.render(scene, camera);
   rendered = true;
   loadProgress("scene", 1);
+  if (useV3) perf.dataset.readyMs = performance.now().toFixed(1);
   arena.setAttribute("aria-busy", "false");
   menu.show("main");
   loading.classList.add("departing");
@@ -365,6 +395,8 @@ export async function startCityFlight() {
 
   function frame(time) {
     if (paused) return;
+    profile?.begin(time);
+    const cpuStarted = profile ? performance.now() : 0;
     const rawDt = previousTime === null ? 0 : (time - previousTime) / 1000;
     const dt = Math.min(PHYSICS.maxFrame, rawDt);
     previousTime = time;
@@ -412,6 +444,20 @@ export async function startCityFlight() {
         finishedFlight = null;
       }
     }
+    if (useV3 && !fixedProfile && rawDt > 0) {
+      adaptationTime += rawDt;
+      observedFrames++;
+      if (rawDt > .036) slowFrames++;
+      if (adaptationTime >= 3) {
+        const stressed = slowFrames/observedFrames > .08 || adaptationTime/observedFrames > .033;
+        goodWindows = stressed ? 0 : goodWindows+1;
+        const next = stressed ? Math.max(.65,adaptiveScale-.08)
+          : goodWindows >= 4 ? Math.min(1,adaptiveScale+.04) : adaptiveScale;
+        if (next !== adaptiveScale) { adaptiveScale = next; resize(); }
+        adaptationTime = slowFrames = observedFrames = 0;
+      }
+    }
+    profile?.end(time,performance.now()-cpuStarted);
     if (rawDt > 0) { frameCount++; sampleTime += rawDt; }
     if (sampleTime >= 2) {
       const { render, memory } = renderer.info;

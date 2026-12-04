@@ -9,8 +9,13 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/armor-collection.css') }}">
   <script type="importmap">
   {"imports":{
+    {% if midtown_v3 %}
+    "three":"{{ url_for('static', filename='vendor/three-0.179.1/build/three.module.js') }}",
+    "three/addons/":"{{ url_for('static', filename='vendor/three-0.179.1/examples/jsm/') }}",
+    {% else %}
     "three":"https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js",
     "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/",
+    {% endif %}
     "rapier":"https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.3/rapier.mjs"
   }}
   </script>
@@ -19,6 +24,7 @@
   <main id="city-arena" aria-busy="true"
     data-armor-url="{{ url_for('players.armor_collection') }}"
     data-asset-base="{{ url_for('static', filename='') }}"
+    data-world="{{ 'v3' if midtown_v3 else 'authored' }}"
     data-district="{{ url_for('static', filename='midtown/district.json') }}"
     data-run-url="{{ url_for('players.start_run') }}" data-player="{{ g.player['name'] if g.player else '' }}"
     data-static="{{ 'true' if config.STATIC_PREVIEW else 'false' }}"
@@ -38,6 +44,14 @@
         <nav class="menu-stack" aria-label="Main menu">
           <button class="menu-button primary" id="flight-play" type="button">Play</button>
           <button class="menu-button" type="button" data-open="modes">Select Mode</button>
+          {% if pages_preview %}
+          {% if midtown_v3 %}
+          <a class="menu-button" href="{{ url_for('home') }}">Original Midtown</a>
+          {% else %}
+          <a class="menu-button" href="{{ request.script_root }}/preview/v3/">Environment V3 Preview</a>
+          {% endif %}
+          <a class="menu-button" href="{{ url_for('architecture_lab', scene='environment') }}">Environment Lab</a>
+          {% endif %}
           {% if not config.STATIC_PREVIEW %}
           <a class="menu-button" href="{{ url_for('players.history') }}">Player History</a>
           <a class="menu-button" href="{{ url_for('players.account') }}">My Account</a>

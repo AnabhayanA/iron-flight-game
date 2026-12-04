@@ -11,10 +11,12 @@ from app import create_app
 
 
 def build(destination: Path, base: str) -> None:
-    app = create_app({"STATIC_PREVIEW": True})
-    pages = {"/": "index.html", "/city": "city/index.html"}
+    app = create_app({"STATIC_PREVIEW": True, "PAGES_BUILD": True})
+    pages = [("/", "index.html"), ("/city", "city/index.html"),
+             ("/architecture-lab/", "architecture-lab/index.html"), ("/city", "preview/v3/index.html")]
     with app.test_client() as client:
-        for route, filename in pages.items():
+        for route, filename in pages:
+            app.config["PAGES_V3_EXPORT"] = filename == "preview/v3/index.html"
             response = client.get(route, environ_overrides={"SCRIPT_NAME": base})
             if response.status_code != 200:
                 raise RuntimeError(f"Unable to render {route}: HTTP {response.status_code}")
@@ -26,7 +28,7 @@ def build(destination: Path, base: str) -> None:
             output.write_text(markup, encoding="utf-8")
 
     static = ROOT / "app" / "static"
-    for name in ("js", "css"):
+    for name in ("js", "css", "environment-assets", "vendor"):
         shutil.copytree(static / name, destination / "static" / name, dirs_exist_ok=True)
     for name in (
         "armor-catalog.json",
@@ -41,8 +43,12 @@ def build(destination: Path, base: str) -> None:
         shutil.copy2(static / name, output)
     shutil.copytree(static / "models" / "civilians", destination / "static" / "models" / "civilians", dirs_exist_ok=True)
     midtown = ROOT / "blender" / "exports"
+    if not (midtown / "midtown.glb").is_file():
+        midtown = ROOT / "iron-flight-game" / "blender" / "exports"
     for source, target in (("midtown.glb", "authored.glb"), ("midtown-collision.json", "authored-collision.json")):
         shutil.copy2(midtown / source, destination / "static" / "midtown" / target)
+    shutil.copy2(ROOT / "docs" / "ENVIRONMENT-ASSET-MANIFEST.md", destination / "environment-credits.md")
+    shutil.copy2(midtown / "NYC-DATA.md", destination / "original-midtown-credits.md")
     (destination / ".nojekyll").touch()
 
 

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iron Flight Architecture Lab</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/architecture-lab.css') }}">
+  <script type="importmap">
+    {"imports":{"three":"{{ url_for('static', filename='vendor/three-0.179.1/build/three.module.js') }}","three/addons/":"{{ url_for('static', filename='vendor/three-0.179.1/examples/jsm/') }}"}}
+  </script>
+</head>
+<body>
+  <header><div><span>IRON FLIGHT</span><h1 id="lab-title">Architecture Lab</h1></div><nav aria-label="Lab previews"><a href="{{ url_for('architecture_lab') }}">Building 001</a> · <a href="{{ url_for('architecture_lab', scene='block') }}">City Block Preview</a> · <a href="{{ url_for('architecture_lab', scene='environment') }}">Environment Lab</a> · <a href="{{ url_for('home') }}">Back to game</a></nav></header>
+  <main>
+    <div id="viewport" aria-label="Interactive architectural model">
+      <p id="load-status" role="status">Preparing viewport…</p>
+      <button id="lab-fullscreen" type="button" hidden>Fullscreen</button>
+      <p class="gestures" id="lab-gestures">Drag to orbit · Scroll to zoom · Right drag to pan</p>
+    </div>
+    <aside aria-label="Viewport controls">
+      <section><h2 id="study-title">Midtown limestone</h2><p id="study-description">Commercial study · 9 floors<br>28 m frontage · 32 m to parapet</p></section>
+      <section><h3>Camera</h3><div class="cameras">
+        <button data-view="street" aria-pressed="true">Street</button><button data-view="entrance" aria-pressed="false">Entrance</button>
+        <button data-view="roof" aria-pressed="false">Rooftop</button><button data-view="aerial" aria-pressed="false">Aerial</button>
+      </div></section>
+      <section><h3>Display</h3>
+        <label>Revision <select id="revision"><option value="2">V2 · Materials and lighting</option><option value="1">V1 · Original</option></select></label>
+        <label>Lighting <select id="lighting"><option value="day">Daytime</option><option value="night">Nighttime</option></select></label>
+        <label class="check"><input type="checkbox" id="wireframe"> Wireframe</label>
+        <label>Inspect material <select id="material"><option value="">All materials</option><option value="stone">Limestone</option><option value="glass">Glazing</option><option value="metal">Bronze &amp; steel</option><option value="roof">Roof membrane</option></select></label>
+        <p id="material-info" hidden></p>
+      </section>
+      <section><h3>Performance</h3>
+        <label>Stress test <select id="stress"><option value="">Inspection</option><option>1</option><option>5</option><option>10</option><option>20</option><option>50</option></select></label>
+        <div id="block-performance" hidden>
+          <label>Render resolution <select id="block-resolution"><option value="">Viewport</option><option value="720">1280 × 720</option><option value="1080">1920 × 1080</option></select></label>
+          <label class="check"><input id="block-shadows" type="checkbox" checked> Dynamic shadows</label>
+          <button id="traversal-start" type="button" hidden>Run 60-second traversal</button>
+        </div>
+        <div id="population-controls" hidden>
+          <label class="check"><input id="living-vehicles" type="checkbox" checked> Vehicles</label>
+          <label class="check"><input id="living-people" type="checkbox" checked> Pedestrians</label>
+          <p id="population-count"></p>
+        </div>
+        <p id="traversal-report" hidden></p>
+        <p id="lab-stats">Sampling…</p><p id="adapter"></p>
+      </section>
+      <section id="environment-assets-credit" hidden>
+        <p>Plane Tree by <a href="https://vinish.dev/free-3d-models/broadleaf-trees">vinish.dev</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Scaled, instanced, wind-animated, and baked into a distant impostor. Sky and surfaces from <a href="https://polyhaven.com/">Poly Haven</a> (CC0).</p>
+        {% if config.PAGES_BUILD %}<p><a href="{{ request.script_root }}/environment-credits.md">Environment asset sources and licenses</a></p>{% endif %}
+      </section>
+    </aside>
+  </main>
+  <script type="module">
+    try { await import("{{ url_for('static', filename='js/architecture-lab.js') }}"); }
+    catch (error) { document.querySelector("#load-status").textContent = "The 3D viewport could not start."; console.error(error); }
+  </script>
+</body>
+</html>
