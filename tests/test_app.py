@@ -92,6 +92,12 @@ def test_pages_build_uses_repository_subpath(tmp_path):
     assert 'data-district="/iron-flight-game/static/midtown/district.json"' in index
     assert 'data-static="true"' in city
     assert "Player History" not in index.split('id="flight-hud"')[0]
-    assert "/iron-flight-game/static/js/city-flight.js" in city
+    entry, = (tmp_path / "static" / "js").glob("city-flight.*.js")
+    assert f"/iron-flight-game/static/js/{entry.name}" in city
+    preview = (tmp_path / "preview" / "v3" / "index.html").read_text(encoding="utf-8")
+    assert f"/iron-flight-game/static/js/{entry.name}" in preview
+    assert 'data-world="v3"' in preview
+    assert 'data-world="authored"' in city
+    assert (tmp_path / "architecture-lab" / "index.html").is_file()
     assert (tmp_path / "static" / "models" / "mark3-v004" / "iron-man-mark3-v004.glb").read_bytes().startswith(b"glTF")
     assert not (tmp_path / "static" / "models" / "wire-reference-bulk-v001").exists()
