@@ -1,3 +1,5 @@
+import { BLACKOUT_OBJECTIVES, blackoutGate } from "./operation-blackout.js";
+import { createCityCombat } from "./city-combat.js";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { createPlayerPhysics, PHYSICS } from "./city-physics.js";
@@ -8,7 +10,7 @@ import { createFlightCheck, LANDING_RADIUS } from "./flight-check.js";
 import { loadAuthoredMidtown } from "./midtown-authored.js";
 
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight",
-  "Space", "KeyC", "KeyV", "ShiftLeft", "ShiftRight", "KeyF", "KeyR", "KeyQ", "KeyE", "KeyJ", "KeyL", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"]);
+  "Space", "KeyC", "KeyV", "ShiftLeft", "ShiftRight", "KeyF", "KeyR", "KeyQ", "KeyE", "KeyX", "KeyG", "KeyJ", "KeyL", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"]);
 const ATTACKS = { Digit1: "dual", Digit2: "chest", Digit3: "forearm", Digit4: "left", Digit5: "right" };
 
 function createChaseCamera(trace) {
@@ -207,6 +209,15 @@ export async function startCityFlight() {
   let finishedFlight = null;
   let settleTime = 0;
   let activeMode = "free";
+  let combat;
+  let encounterTime = 0;
+  let storyStep = null;
+  let storyAirborne = false;
+  const inEncounter = () => activeMode === "combat" || (activeMode === "story" && storyStep === 3);
+  let impactTime = 0;
+  const downRay = new THREE.Vector3(0,-1,0);
+  const roofProbe = new THREE.Vector3();
+  const roofAt = (x,z) => 224-physics.trace(roofProbe.set(x,224,z),downRay,224);
   const objective = document.getElementById("flight-objective");
   const marker = new THREE.Mesh(
     new THREE.RingGeometry(LANDING_RADIUS - 0.18, LANDING_RADIUS, 48),
@@ -245,17 +256,36 @@ export async function startCityFlight() {
       armor.screen(next);
       if (leavingSuits && paused) renderer.render(scene, camera);
     },
-    onStart(mode, runId, failed) {
+    onStart(mode, runId, failed, checkpoint) {
       activeMode = mode;
+      combat?.clear();
+      encounterTime = impactTime = 0;
       finishedFlight = null;
       settleTime = 0;
       reset();
       marker.visible = mode === "flight";
       activity = mode === "flight" ? createFlightCheck(spawn, runId) : null;
       objective.textContent = activity?.objective || (mode === "training" ? "Practice flight and suit attacks" : "");
+      storyStep = mode === "story" ? Math.min(3,checkpoint ?? 0) : null;
+      storyAirborne = false;
+      if (storyStep !== null) {
+        objective.textContent = BLACKOUT_OBJECTIVES[storyStep];
+        marker.visible = storyStep === 2;
+      }
+      if (inEncounter()) beginEncounter();
       if (failed) objective.textContent += " · Offline run";
     }
   });
+
+  function beginEncounter() {
+    combat ??= createCityCombat(scene,suit,[],roofAt,(direction,damage)=>{
+      physics.knockback(direction,damage*.18);
+      impactTime = .35;
+    },{trace:physics.trace,boundary:218,blockKey:"KeyG",inputFire:false});
+    combat.equip({armor:0,power:0});
+    combat.spawn(spawn.x+17,spawn.y+11,18.3,false,"scout");
+    combat.spawn(spawn.x+31,spawn.y+15,19.9,false,"assault");
+  }
 
   function applyQuality() {
     const [, defaultShadow, range] = presets[quality.value];
@@ -339,10 +369,12 @@ export async function startCityFlight() {
     if (event.repeat) return;
     if (event.code === "KeyR") menu.restart();
     if (event.code === "KeyQ" && !physics.flying) ready = !ready;
+    const activeCombat = inEncounter() ? combat : null;
+    if (event.code === "KeyX") activeCombat?.lockTarget(camera);
     const attack = ATTACKS[event.code];
     const aerial = physics.flying && !physics.landing;
-    if (attack && (ready || aerial)) character.attack(attack, () => {
-      character.fire(attack, physics.trace);
+    if (attack && !keys.has("KeyG") && (ready || aerial) && (!activeCombat || activeCombat.armor > 0)) character.attack(attack, () => {
+      character.fire(attack, physics.trace, activeCombat?.locked, activeCombat?.repulsor);
       if (aerial) {
         aerialFeedback = {left:"Left repulsor fired",right:"Right repulsor fired",dual:"Dual repulsors fired"}[attack];
         aerialFeedbackTime = .58;
@@ -427,13 +459,43 @@ export async function startCityFlight() {
     physics.takeImpact();
     character.update(dt, physics, { ready, charging: keys.has("KeyE"), autoHeading: true });
     chase.update(dt, suit.position, physics, false, ready);
+    if (activeMode === "story" && storyStep < 3) {
+      encounterTime += rawDt;
+      storyAirborne ||= physics.flying;
+      if (blackoutGate(storyStep,spawn,physics,storyAirborne)) {
+        menu.advanceStory(storyStep++);
+        objective.textContent = BLACKOUT_OBJECTIVES[storyStep];
+        marker.visible = storyStep === 2;
+        if (inEncounter()) beginEncounter();
+      }
+    }
+    if (inEncounter() && combat.remaining > 0 && combat.armor > 0) {
+      encounterTime += rawDt;
+      impactTime = Math.max(0,impactTime-dt);
+      combat.update(dt,keys,camera);
+      const state = combat.targetStatus;
+      const count = combat.remaining;
+      const lead = activeMode === "story" ? "JARVIS · Hostile network · " : "";
+      const encounter = `${lead}${count} ${count === 1 ? "drone" : "drones"} · Armor ${Math.ceil(combat.armor)}% · ${state}`;
+      if (objective.textContent !== encounter) objective.textContent = encounter;
+      if (combat.remaining === 0 || combat.armor <= 0) {
+        const completed = combat.armor > 0;
+        if (completed && activeMode === "story") menu.advanceStory(3);
+        finishedFlight = {encounter:true,story:activeMode === "story",completed,elapsedMs:Math.round(encounterTime*1000),
+          score:completed ? Math.ceil(combat.armor)*10 : 0};
+        combat.clear();
+        settleTime = .55;
+      }
+    }
     midtown.animate(dt, suit.position, physics, camera);
     sun.target.position.set(suit.position.x, Math.min(475, Math.max(0, suit.position.y)), suit.position.z);
     sun.position.copy(sun.target.position).add(sunOffset);
     const movement = physics.landing ? "Landing" : physics.flying ? "In flight" : physics.grounded ? (ready ? "Suit ready" : "Grounded") : "Airborne";
     readout.hidden = !physics.flying;
     aerialFeedbackTime = Math.max(0,aerialFeedbackTime-dt);
-    const controls = aerialFeedbackTime > 0 && physics.flying ? aerialFeedback
+    const controls = impactTime > 0 ? "Armor hit"
+      : aerialFeedbackTime > 0 && physics.flying ? aerialFeedback
+      : inEncounter() ? "X lock · G block · F flight · 1/4/5 airborne repulsors"
       : activeMode === "training" && ready ? "E charge · 1–5 attack · Q stand down"
       : physics.flying ? "Space climb · C descend · F land · 1/4/5 repulsors" : "WASD move · F take off · Esc pause";
     if (hint.textContent !== controls) hint.textContent = controls;

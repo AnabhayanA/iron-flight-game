@@ -3,7 +3,7 @@ from pathlib import Path
 from flask import Flask, abort, render_template, send_from_directory
 
 from .armor import CATALOG
-from .players import init_players
+from .players import blackout_progress, init_players
 
 
 def create_app(config=None):
@@ -15,7 +15,7 @@ def create_app(config=None):
     @app.get("/city")
     @app.get("/")
     def home():
-        return render_template("city.html", armor_catalog=CATALOG, midtown_v3=True)
+        return render_template("city.html", armor_catalog=CATALOG, midtown_v3=True, blackout=blackout_progress())
 
     @app.get("/architecture-lab/")
     def architecture_lab():

@@ -192,6 +192,10 @@ export async function createPlayerPhysics(solids, boundary, ceiling = 90, detail
       }
     },
     jump() { jump = true; },
+    knockback(direction, speed) {
+      const strength=body.mass()*Math.min(speed,2.4);
+      body.applyImpulse({x:direction.x*strength,y:Math.max(0,direction.y)*strength,z:direction.z*strength},true);
+    },
     takeImpact() {
       const value = impact;
       impact = 0;

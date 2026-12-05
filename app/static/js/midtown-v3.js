@@ -1,3 +1,4 @@
+import { createMidtownInfill } from "./midtown-infill.js";
 import * as THREE from "three";
 import { addLimestoneBuilding, makeBuildingSigns } from "./architecture-lab-building.js";
 import { addBlockArchitecture } from "./architecture-lab-block.js";
@@ -50,10 +51,11 @@ export async function loadMidtownV3(scene, renderer, progress) {
   function part(material, tint, x, y, z, w, h, d, yaw = 0, geometry = box, fine = false, roll = 0) {
     // Keep the skyline and street infrastructure batched across the district.
     const section = fine ? Math.round(x/102) : 0;
-    const key = [material.id, geometry.id, fine, section].join("/");
+    const row = fine ? Math.round((z-18)/92) : 0;
+    const key = [material.id, geometry.id, fine, section, row].join("/");
     let batch = batches.get(key);
     if (!batch) {
-      batch = {material, geometry, fine, section, rows:[]};
+      batch = {material, geometry, fine, section, row, rows:[]};
       batches.set(key, batch);
     }
     transform.position.set(x,y,z);
@@ -75,12 +77,14 @@ export async function loadMidtownV3(scene, renderer, progress) {
   }
   addBlockArchitecture({...options,layouts:ENVIRONMENT_LAYOUT,streets:false,brickSurface,detailedRoofs:true,
     addFan:(...position)=>fans.push(position),solid});
-  const environment = addEnvironment({scene,part,metal,ground,roof,renderer,assets,solid});
+  const infill = createMidtownInfill({assets,part,metal,roof,glass,retailGlass,solid,cylinder});
+  const environment = addEnvironment({scene,part,metal,ground,roof,renderer,assets,solid,infill});
+  infill.finish();
   part(ground,0x4d4f4e,0,-.17,0,1500,.24,1500);
   environment.setNight(false);
 
   const color = new THREE.Color();
-  for (const {material, geometry, fine, section, rows} of batches.values()) {
+  for (const {material, geometry, fine, section, row, rows} of batches.values()) {
     const mesh = new THREE.InstancedMesh(geometry,material,rows.length);
     rows.forEach(([matrix,tint],index) => {
       mesh.setMatrixAt(index,matrix);
@@ -90,7 +94,7 @@ export async function loadMidtownV3(scene, renderer, progress) {
     mesh.receiveShadow = !environment.noShadowMaterials.has(material);
     mesh.castShadow = mesh.receiveShadow && !fine && material !== ground;
     scene.add(mesh);
-    if (fine) detailMeshes.push({mesh,x:section*102});
+    if (fine) detailMeshes.push({mesh,x:section*102,z:18+row*92});
   }
   scene.add(makeBuildingSigns(THREE, signs));
   const blades = new THREE.InstancedMesh(box,metal,fans.length*3);
@@ -140,8 +144,8 @@ export async function loadMidtownV3(scene, renderer, progress) {
       time += dt;
       environment.update(camera,time,false);
       living.update(dt,time,camera,false);
-      for (const {mesh,x} of detailMeshes) {
-        mesh.visible = Math.hypot(camera.position.x-x,camera.position.y-20,camera.position.z-18) < detailRange;
+      for (const {mesh,x,z} of detailMeshes) {
+        mesh.visible = Math.hypot(camera.position.x-x,camera.position.y-20,camera.position.z-z) < detailRange;
       }
       let count = 0;
       for (const [x,y,z] of fans) {

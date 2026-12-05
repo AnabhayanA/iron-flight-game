@@ -33,7 +33,7 @@ def test_mode_selection_exists(client):
     assert b"Flight Trials" in response.data
     assert b"Combat Training" in response.data
     assert b'data-world="v3"' in response.data
-    assert b'disabled>New Story' in response.data
+    assert b'data-mode="story-new"' in response.data
     assert b'Original Midtown' not in response.data
     assert b'Environment Lab' not in response.data
 

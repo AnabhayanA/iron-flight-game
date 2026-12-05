@@ -143,3 +143,29 @@ def test_demo_accounts_require_opt_in(app, monkeypatch):
     assert result.exit_code == 0
     assert "pilot-a@example.test" in result.output and "pilot-b@example.test" in result.output
     assert "already exists" in runner.invoke(args=["demo-accounts"]).output
+
+
+def test_blackout_checkpoints_are_ordered_private_and_persistent(app, config):
+    alice, bob = app.test_client(), app.test_client()
+    url = "/api/blackout"
+    assert alice.get(url).status_code == 401
+    assert register(alice).status_code == 302
+    assert register(bob, "bob@example.test", "Bob").status_code == 302
+    def post(client, **body):
+        return client.post(url, json=body, headers={"X-CSRF-Token": token(client)})
+    assert alice.post(url, json={"action": "new"}).status_code == 400
+    initial = post(alice, action="new").json
+    assert initial["checkpoint"] == 0
+    key = initial["run_key"]
+    assert post(alice, action="advance", checkpoint=True, run_key=key).status_code == 400
+    assert post(alice, action="advance", checkpoint=2, run_key=key).status_code == 409
+    assert post(bob, action="advance", checkpoint=0, run_key=key).status_code == 409
+    assert bob.get(url).json is None
+    for step in range(4):
+        assert post(alice, action="advance", checkpoint=step, run_key=key).json["checkpoint"] == step + 1
+    fresh = create_app(config).test_client()
+    assert login(fresh).status_code == 302
+    assert fresh.get(url).json == {"run_key": key, "checkpoint": 4}
+    assert post(fresh, action="new").status_code == 409
+    assert post(fresh, action="new", run_key=key).json["checkpoint"] == 0
+    assert post(fresh, action="advance", checkpoint=0, run_key=key).status_code == 409

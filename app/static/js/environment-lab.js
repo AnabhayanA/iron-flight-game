@@ -254,7 +254,7 @@ function signals(scene, heads) {
   };
 }
 
-export function addEnvironment({ scene, part, metal, ground, roof, renderer, assets, solid = () => {} }) {
+export function addEnvironment({ scene, part, metal, ground, roof, renderer, assets, solid = () => {}, infill }) {
   const asphalt=assets ? projectedSurface(assets.asphalt,true,4.8,0) : asphaltMaterial();
   const sidewalk=assets ? projectedSurface(assets.concrete,true,2.7,.23) : sidewalkMaterial();
   const paint=new THREE.MeshStandardMaterial({roughness:.91});
@@ -266,7 +266,7 @@ export function addEnvironment({ scene, part, metal, ground, roof, renderer, ass
   const heads=[], treesAt=[];
   const curb=0x9f988d, iron=0x3e4540, pole=0x555950;
   const backdropPart = (material,tint,x,y,z,w,h,d,...options) => {
-    part(material,tint,x,y,z,w,h,d,...options);
+    if (!infill?.add(x,z,w,h,d,y-h/2)) part(material,tint,x,y,z,w,h,d,...options);
     if (h >= 4) solid(x,z,w,d,y-h/2,h);
   };
   // Road top is y=0; continuous east–west avenue, four cross streets and separated sidewalk runs.

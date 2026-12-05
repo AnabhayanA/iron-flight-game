@@ -119,7 +119,7 @@ export function createSuitEffects(armor, scene) {
     }
   };
   update.flash = () => { flash = 1; };
-  update.fire = (name, yaw, trace) => {
+  update.fire = (name, yaw, trace, aim, onShot) => {
     const sockets = name === "dual" ? ["FX_Palm_L", "FX_Palm_R"]
       : [name === "chest" ? "chest" : name === "left" ? "FX_Palm_L" : "FX_Palm_R"];
     if (["dual", "left", "right"].includes(name)) flash = 1;
@@ -129,6 +129,7 @@ export function createSuitEffects(armor, scene) {
       const bolt = bolts[index];
       socket.getWorldPosition(bolt.origin);
       bolt.direction.set(-Math.sin(yaw), 0, -Math.cos(yaw));
+      if (aim && bolt.origin.distanceToSquared(aim) > .01) bolt.direction.subVectors(aim,bolt.origin).normalize();
       if (name === "chest") bolt.origin.addScaledVector(bolt.direction, 0.23);
       bolt.length = trace(bolt.origin, bolt.direction, name === "chest" ? 58 : 45);
       bolt.age = 0;
@@ -137,6 +138,7 @@ export function createSuitEffects(armor, scene) {
       bolt.mesh.scale.set(name === "chest" ? 2.5 : 1, 1, name === "chest" ? 2.5 : 1);
       bolt.mesh.material.color.setHex(name === "forearm" ? 0xf4bb77 : 0xb2e4ff);
       bolt.mesh.visible = true;
+      onShot?.(bolt.origin,bolt.direction);
     });
   };
   update.reset = () => {

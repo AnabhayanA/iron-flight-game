@@ -10,6 +10,10 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
   const hud = find("flight-hud");
   const hint = find("city-hint");
   const readout = find("city-flight-readout");
+  const resultTitle = find("result-title");
+  const flightTitle = resultTitle.textContent;
+  const retry = find("result-retry");
+  const signInResult = find("result-sign-in");
   const save = find("result-save");
   const message = find("result-message");
   const history = find("result-history");
@@ -20,6 +24,14 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
   let mode = "free";
   let result = null;
   let starting = false;
+  let story = JSON.parse(arena.dataset.blackout || "null");
+  let storyWrites = Promise.resolve();
+  let storySaved = true;
+
+  function updateContinue() {
+    const button = find("continue-story");
+    if (button) button.disabled = !story || story.checkpoint >= 4 || !signedIn;
+  }
 
   function show(next) {
     screen = next;
@@ -48,6 +60,8 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
 
   async function start(next) {
     if (starting) return;
+    if (next === "story-new" && story && signedIn
+        && !window.confirm("Start a new story and replace your Operation Blackout checkpoint?")) return;
     starting = true;
     let runId = null;
     let failed = false;
@@ -59,7 +73,24 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
     }
     try {
       if (next === "flight" && signedIn) ({ id: runId } = await post(arena.dataset.runUrl, {}));
+      if (next === "story-new") {
+        await storyWrites;
+        story = signedIn ? await post(arena.dataset.blackoutUrl,{action:"new",run_key:story?.run_key ?? null})
+          : {checkpoint:0};
+        storySaved = true;
+        next = "story";
+        const error = find("story-start-error");
+        if (error) error.hidden = true;
+      }
     } catch {
+      if (next === "story-new") {
+        const error = find("story-start-error");
+        if (error) {
+          error.textContent = "Could not start a new story. Refresh and try again.";
+          error.hidden = false;
+        }
+        return;
+      }
       failed = true;
     } finally {
       document.querySelectorAll("[data-start-enabled]").forEach(button => {
@@ -67,10 +98,11 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
         delete button.dataset.startEnabled;
       });
       starting = false;
+      updateContinue();
     }
     mode = next;
     result = null;
-    onStart(next, runId, failed);
+    onStart(next, runId, failed, story?.checkpoint);
     show("play");
   }
 
@@ -92,7 +124,7 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
   find("city-pause").addEventListener("click", () => show("pause"));
   find("city-resume").addEventListener("click", () => { if (!starting) show("play"); });
   find("flight-restart").addEventListener("click", () => start(mode));
-  find("result-retry").addEventListener("click", () => start("flight"));
+  retry.addEventListener("click", () => start(mode === "story" && result?.completed ? "story-new" : mode));
   for (const id of ["flight-return", "result-return"]) {
     find(id).addEventListener("click", () => {
       if (starting) return;
@@ -123,6 +155,21 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
 
   return {
     show,
+    advanceStory(checkpoint) {
+      if (!story || story.checkpoint !== checkpoint) return;
+      const key = story.run_key;
+      story.checkpoint++;
+      updateContinue();
+      if (!signedIn) return;
+      storyWrites = storyWrites.then(async () => {
+        if (!storySaved) return;
+        try {
+          await post(arena.dataset.blackoutUrl,{action:"advance",run_key:key,checkpoint});
+        } catch {
+          storySaved = false;
+        }
+      });
+    },
     restart() { start(mode); },
     escape() {
       if (starting) return;
@@ -133,14 +180,24 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
     complete(flight) {
       if (screen !== "play") return;
       result = flight;
-      find("result-stats").textContent = `${flight.completed ? "Completed" : "Time expired"} · ${flight.score} points · ${(flight.elapsedMs / 1000).toFixed(2)} s`;
+      resultTitle.textContent = flight.story ? "System Initialization" : flight.encounter ? "Drone Intercept" : flightTitle;
+      retry.textContent = flight.story ? (flight.completed ? "Replay Chapter" : "Retry Checkpoint") : flight.encounter ? "Retry Encounter" : "Fly Again";
+      save.hidden = Boolean(flight.encounter);
+      if (signInResult) signInResult.hidden = Boolean(flight.encounter);
+      find("result-stats").textContent = `${flight.completed ? "Completed" : flight.encounter ? "Suit disabled" : "Time expired"} · ${flight.score} points · ${(flight.elapsedMs / 1000).toFixed(2)} s`;
       save.disabled = !flight.completed || !flight.runId;
       history.hidden = true;
-      message.textContent = flight.completed && !flight.runId
+      message.textContent = flight.completed && !flight.runId && !flight.encounter
         ? staticPreview ? "Saving is available when running the Flask app."
           : signedIn ? "The server could not start this run. Try another flight to save."
             : "Sign in before starting a flight to save it."
         : "";
+      if (flight.story && flight.completed) {
+        message.textContent = signedIn ? "Saving chapter checkpoint…" : "Chapter complete. Sign in to save campaign progress.";
+        if (signedIn) storyWrites.then(()=>{
+          if (result === flight) message.textContent = storySaved ? "Chapter checkpoint saved." : "Chapter complete. Checkpoint save failed.";
+        });
+      }
       show("result");
     }
   };

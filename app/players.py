@@ -43,6 +43,11 @@ CREATE TABLE IF NOT EXISTS flight_runs (
     saved_at TEXT
 );
 CREATE INDEX IF NOT EXISTS flight_runs_player ON flight_runs(player_id, saved_at);
+CREATE TABLE IF NOT EXISTS blackout_progress (
+    player_id INTEGER PRIMARY KEY REFERENCES players(id) ON DELETE CASCADE,
+    run_key TEXT NOT NULL,
+    checkpoint INTEGER NOT NULL CHECK(checkpoint BETWEEN 0 AND 4)
+);
 """
 
 
@@ -283,6 +288,49 @@ def history():
         "SELECT MIN(elapsed_ms) AS fastest, MAX(score) AS score FROM flight_runs WHERE player_id = ?", args
     ).fetchone()
     return render_template("player.html", page="history", results=results, best=best)
+
+
+def blackout_progress():
+    if g.player is None:
+        return None
+    row = database().execute(
+        "SELECT run_key, checkpoint FROM blackout_progress WHERE player_id = ?", (g.player["id"],)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+@bp.route("/api/blackout", methods=["GET", "POST"])
+@protected
+def blackout():
+    if request.method == "GET":
+        return jsonify(blackout_progress())
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or data.get("action") not in ("new", "advance"):
+        abort(400)
+    owner = g.player["id"]
+    prior = data.get("run_key")
+    if prior is not None and (not isinstance(prior,str) or len(prior)>48):
+        abort(400)
+    db = database()
+    with db:
+        if data["action"] == "new":
+            key = secrets.token_urlsafe(24)
+            if prior is None:
+                cursor = db.execute("INSERT OR IGNORE INTO blackout_progress VALUES (?, ?, 0)", (owner,key))
+            else:
+                cursor = db.execute("UPDATE blackout_progress SET run_key=?, checkpoint=0 WHERE player_id=? AND run_key=?",
+                                    (key,owner,prior))
+        else:
+            checkpoint = data.get("checkpoint")
+            if type(checkpoint) is not int or not 0 <= checkpoint < 4 or prior is None:
+                abort(400)
+            cursor = db.execute(
+                "UPDATE blackout_progress SET checkpoint=checkpoint+1 WHERE player_id=? AND run_key=? AND checkpoint=?",
+                (owner,prior,checkpoint),
+            )
+        if cursor.rowcount != 1:
+            abort(409)
+    return jsonify(blackout_progress())
 
 
 @bp.post("/api/flight-runs")

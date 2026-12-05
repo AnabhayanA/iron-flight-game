@@ -1,10 +1,11 @@
+import { buildMidtownDrone } from "./midtown-drone.js";
 import * as THREE from "three";
 
 const vector = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const up = vector(0, 1, 0);
 const ARMOR_RADIUS = 1.15;
 
-export function createCityCombat(scene, suit, obstacles, roofAt, onDamage) {
+export function createCityCombat(scene, suit, obstacles, roofAt, onDamage, options = {}) {
   const enemies = [];
   const shots = [];
   const projectilePool = [];
@@ -69,8 +70,10 @@ export function createCityCombat(scene, suit, obstacles, roofAt, onDamage) {
     rechargeDelay = repulsorCooldown = missileCooldown = 0;
   }
 
-  function spawn(x, y, z, boss = false) {
-    const mesh = new THREE.Group();
+  function spawn(x, y, z, boss = false, type) {
+    const model = type ? buildMidtownDrone(type) : null;
+    const mesh = model?.mesh ?? new THREE.Group();
+    if (!model) {
     const hull = new THREE.Mesh(body, steel);
     hull.scale.set(1.45, 0.55, 1);
     mesh.add(hull);
@@ -84,17 +87,21 @@ export function createCityCombat(scene, suit, obstacles, roofAt, onDamage) {
       pod.scale.set(0.4, 0.26, 0.58);
       mesh.add(pod);
     }
+    }
     mesh.position.set(x, Math.max(y, roofAt(x, z) + 3), z);
-    mesh.scale.setScalar(boss ? 2 : 1);
+    if (!model) mesh.scale.setScalar(boss ? 2 : 1);
     scene.add(mesh);
     enemies.push({
-      mesh, home: mesh.position.clone(), boss, radius: boss ? 3 : 1.55,
-      hp: boss ? 390 : 54, maxHp: boss ? 390 : 54, state: "Patrol",
+      mesh, model, type, home: mesh.position.clone(), boss, radius: boss ? 3 : type === "assault" ? 1.75 : 1.35,
+      hp: boss ? 390 : type === "assault" ? 88 : 54, maxHp: boss ? 390 : type === "assault" ? 88 : 54,
+      state: "Patrol",
+      animationTime: 0, damageTime: 0, telegraph:0,
       elapsed: 0, cooldown: 0, angle: 0, pattern: 0, side: enemies.length % 2 ? -1 : 1
     });
   }
 
   function wallDistance(origin, direction, limit) {
+    if (options.trace) return options.trace(origin,direction,limit);
     ray.set(origin, direction);
     let distance = limit;
     for (const obstacle of obstacles) {
@@ -111,8 +118,9 @@ export function createCityCombat(scene, suit, obstacles, roofAt, onDamage) {
     return distance < 0.001 || wallDistance(from, direction.normalize(), distance) >= distance;
   }
 
-  function launch(origin, direction, { hostile = false, missile = false, damage, speed, target = null }) {
+  function launch(origin, direction, { hostile = false, missile = false, damage, speed, target = null, visual = true }) {
     const mesh = projectilePool.pop() || new THREE.Mesh(sphere);
+    mesh.visible = visual;
     mesh.material = hostile ? red : missile ? gold : blue;
     mesh.rotation.set(0, 0, 0);
     mesh.position.copy(origin);
@@ -150,7 +158,7 @@ export function createCityCombat(scene, suit, obstacles, roofAt, onDamage) {
       const distance = offset.length();
       const alignment = facing.dot(offset.normalize());
       const score = distance + (1 - alignment) * 90;
-      if (distance <= 77 && alignment >= 0.3 && score < best && visible(origin, target)) {
+      if (distance <= 77 && (alignment >= .3 || (options.trace && distance < 25)) && score < best && visible(origin, target)) {
         best = score;
         lock = enemy;
       }
@@ -201,7 +209,7 @@ export function createCityCombat(scene, suit, obstacles, roofAt, onDamage) {
       const stopped = victim || travel < step || position.y <= 0;
       if (stopped || shot.life <= 0) {
         if (victim === player) receiveDamage(shot.damage, shot.direction);
-        else if (victim) victim.hp -= shot.damage;
+        else if (victim) { victim.hp -= shot.damage; victim.damageTime = .22; }
         if (shot.missile) explode(position, 5, !shot.hostile, shot.damage * 0.45);
         else if (victim) explode(position, 0.75, !shot.hostile);
         discard(shots, index);
@@ -219,7 +227,10 @@ export function createCityCombat(scene, suit, obstacles, roofAt, onDamage) {
     const offset = player.clone().sub(pos);
     const distance = offset.length();
     const seesPlayer = distance < 58 && visible(pos, player);
-    const range = enemy.boss ? 34 : 23;
+    const assault = enemy.type === "assault";
+    const range = enemy.boss ? 34 : assault ? 28 : 23;
+    enemy.animationTime += dt;
+    enemy.damageTime = Math.max(0,enemy.damageTime-dt);
     enemy.elapsed += dt;
     enemy.cooldown = Math.max(0, enemy.cooldown - dt);
     switch (enemy.state) {
@@ -247,7 +258,8 @@ export function createCityCombat(scene, suit, obstacles, roofAt, onDamage) {
     }
 
     let target = pos;
-    let speed = enemy.boss ? 10 : 13;
+    let speed = enemy.boss || assault ? 10 : 13;
+    let bank = 0;
     if (enemy.state === "Patrol") {
       enemy.angle += dt * 0.8;
       target = enemy.home.clone().add(vector(Math.cos(enemy.angle) * 7, 0, Math.sin(enemy.angle) * 7));
@@ -263,27 +275,44 @@ export function createCityCombat(scene, suit, obstacles, roofAt, onDamage) {
       spacing.y = 0;
       target = player.clone().addScaledVector(spacing.normalize(), -range * 0.65);
       target.y += 3;
-      if (!enemy.cooldown && seesPlayer) {
+      if (enemy.model) {
+        target.addScaledVector(spacing.cross(up),enemy.side*2.4);
+        bank = enemy.side;
+        if (seesPlayer && enemy.cooldown<=0) enemy.telegraph += dt;
+        else enemy.telegraph=0;
+      }
+      if (!enemy.cooldown && seesPlayer && (!enemy.model || enemy.telegraph >= (assault ? .52 : .35))) {
         const direction = offset.clone().normalize();
         const pattern = enemy.boss ? enemy.pattern++ % 3 : 0;
-        const offsets = pattern === 1 ? [-0.32, -0.16, 0, 0.16, 0.32] : [0];
+        const offsets = pattern === 1 ? [-0.32, -0.16, 0, 0.16, 0.32] : assault ? [-.08,.08] : [0];
         for (const angle of offsets) {
           launch(pos, direction.clone().applyAxisAngle(up, angle), {
-            hostile: true, damage: pattern === 2 ? 29 : enemy.boss ? 11 : 10,
+            hostile: true, damage: pattern === 2 ? 29 : enemy.boss ? 11 : enemy.model ? (assault ? 5 : 4) : 10,
             speed: pattern === 2 ? 19 : 32, missile: pattern === 2
           });
         }
-        enemy.cooldown = pattern === 2 ? 1.25 : enemy.boss ? 0.8 : 1.05;
+        enemy.cooldown = pattern === 2 ? 1.25 : enemy.boss ? 0.8 : assault ? 1.45 : 1.25;
+        enemy.telegraph=0;
       }
     }
     if (target !== pos) {
-      target.clamp(vector(-107, 3, -107), vector(107, 88, 107));
+      const edge=options.boundary ?? 107;
+      target.clamp(vector(-edge, 3, -edge), vector(edge, 88, edge));
       const step = target.clone().sub(pos).clampLength(0, speed * dt);
       const next = pos.clone().add(step);
       const floor = roofAt(next.x, next.z) + enemy.radius;
-      if (next.y >= floor) pos.copy(next);
+      if (options.trace && step.lengthSq() > 0) {
+        const direction=step.clone().normalize();
+        const margin=enemy.radius+.15;
+        const side=direction.clone().cross(up).normalize().multiplyScalar(enemy.radius*.75);
+        const blocked = [pos,pos.clone().add(side),pos.clone().sub(side)]
+          .some(origin=>wallDistance(origin,direction,step.length()+margin)<step.length()+margin);
+        if (!blocked && next.y >= floor) pos.copy(next);
+        else if (wallDistance(pos,up,margin+speed*dt)>=margin+speed*dt) pos.y+=speed*dt;
+      } else if (next.y >= floor) pos.copy(next);
       else pos.y = Math.min(pos.y + speed * dt, floor);
     }
+    enemy.model?.animate(enemy.animationTime,bank,Math.min(1,enemy.telegraph*2),enemy.damageTime>0);
     const facing = enemy.state === "Patrol" ? target.clone().sub(pos) : offset;
     if (facing.lengthSq() > 0.01) enemy.mesh.rotation.y = Math.atan2(-facing.x, -facing.z);
   }
@@ -294,7 +323,7 @@ export function createCityCombat(scene, suit, obstacles, roofAt, onDamage) {
     missileCooldown = Math.max(0, missileCooldown - dt);
     rechargeDelay = Math.max(0, rechargeDelay - dt);
     if (lock && (!enemies.includes(lock) || lock.mesh.position.distanceTo(player) > 90)) lock = null;
-    shield.visible = armor > 0 && keys.has("KeyE") && !shieldExhausted;
+    shield.visible = armor > 0 && keys.has(options.blockKey ?? "KeyE") && !shieldExhausted;
     if (shield.visible) {
       shieldEnergy = Math.max(0, shieldEnergy - 22 * dt);
       if (!shieldEnergy) shieldExhausted = true;
@@ -302,7 +331,7 @@ export function createCityCombat(scene, suit, obstacles, roofAt, onDamage) {
       shieldEnergy = Math.min(100, shieldEnergy + 18 * dt);
       if (shieldEnergy >= 30) shieldExhausted = false;
     }
-    if (armor > 0 && enemies.length && !shield.visible) {
+    if (options.inputFire !== false && armor > 0 && enemies.length && !shield.visible) {
       const direction = lock
         ? lock.mesh.position.clone().sub(player).normalize()
         : camera.getWorldDirection(vector());
@@ -347,7 +376,15 @@ export function createCityCombat(scene, suit, obstacles, roofAt, onDamage) {
 
   return {
     spawn, clear, equip, lockTarget, update,
+    repulsor(origin,direction) {
+      if (armor > 0 && enemies.length) launch(origin,direction,{damage:24,speed:82,visual:false,target:lock});
+    },
     get locked() { return lock?.mesh.position; },
+    get targetStatus() {
+      if (!lock) return "X to lock a drone";
+      const name=lock.type === "assault" ? "Assault" : "Scout";
+      return `${name} locked · ${Math.ceil(lock.hp/lock.maxHp*100)}% target armor`;
+    },
     get remaining() { return enemies.length; },
     get primary() { return lock || enemies.find(enemy => enemy.boss) || enemies[0]; },
     get armor() { return armor; },

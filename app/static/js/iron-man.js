@@ -101,7 +101,7 @@ export async function createIronMan(scene, { suit = new THREE.Group(), ...option
     attack: animate.attack,
     transitioning: animate.transitioning,
     flash: effects.flash,
-    fire: (name, trace) => effects.fire(name, suit.rotation.y + (forward > 0 ? Math.PI : 0), trace),
+    fire: (name, trace, aim, onShot) => effects.fire(name, suit.rotation.y + (forward > 0 ? Math.PI : 0), trace, aim, onShot),
     update(dt, physics, { ready = false, charging = false, autoHeading = false, bank } = {}) {
       const { x, z } = physics.velocity;
       const moving = autoHeading && Math.hypot(x, z) > 0.25;

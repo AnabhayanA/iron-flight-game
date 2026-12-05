@@ -31,6 +31,8 @@
     data-asset-base="{{ url_for('static', filename='') }}"
     data-world="{{ 'v3' if midtown_v3 else 'authored' }}"
     data-district="{{ url_for('static', filename='midtown/district.json') }}"
+    data-blackout-url="{{ url_for('players.blackout') }}"
+    data-blackout='{{ blackout|default(none)|tojson }}'
     data-run-url="{{ url_for('players.start_run') }}" data-player="{{ g.player['name'] if g.player else '' }}"
     data-static="{{ 'true' if config.STATIC_PREVIEW else 'false' }}"
     data-csrf="{{ csrf_token() if not config.STATIC_PREVIEW else '' }}">
@@ -61,11 +63,11 @@
         <p class="location-label">MIDTOWN MANHATTAN</p>
         <h1 id="menu-title" class="flight-title">{% if midtown_v3 %}<span>IRON</span> <span>FLIGHT</span>{% else %}IRON FLIGHT{% endif %}</h1>
         <nav class="menu-stack" aria-label="Main menu">
-          <button class="menu-button" type="button" disabled>Continue Story</button>
-          <button class="menu-button" type="button" disabled>New Story</button>
+          <button class="menu-button" type="button" id="continue-story" data-mode="story" {% if not blackout or blackout.checkpoint >= 4 %}disabled{% endif %}>Continue Story</button>
+          <button class="menu-button" type="button" data-mode="story-new">New Story</button>
           <button class="menu-button primary" id="flight-play" type="button">Free Roam</button>
           <button class="menu-button" type="button" data-mode="flight">Flight Trials</button>
-          <button class="menu-button" type="button" data-mode="training">Combat Training</button>
+          <button class="menu-button" type="button" data-mode="combat">Combat Training</button>
           <button class="menu-button" type="button" data-open="suits">Hall of Armor</button>
           {% if config.STATIC_PREVIEW %}
           <button class="menu-button" type="button" title="Requires the account server" disabled>Player History</button>
@@ -76,6 +78,7 @@
           {% endif %}
           <button class="menu-button" type="button" data-open="settings">Settings</button>
         </nav>
+        <p id="story-start-error" role="status" hidden></p>
       </div>
     </section>
     <header class="hud-view" id="flight-hud" hidden>
@@ -112,7 +115,8 @@
         <nav class="menu-stack" aria-label="Midtown activities">
           <button class="menu-button" type="button" data-mode="free">Free Roam <small>Explore Midtown</small></button>
           <button class="menu-button" type="button" data-mode="flight">Flight Trials <small>Climb to 8 m and land at the marker</small></button>
-          <button class="menu-button" type="button" data-mode="training">Combat Training <small>Practice V004 movement and repulsors</small></button>
+          <button class="menu-button" type="button" data-mode="training">Suit Practice <small>Practice V004 movement and repulsors</small></button>
+          <button class="menu-button" type="button" data-mode="combat">Drone Intercept <small>Defeat Scout and Assault drones</small></button>
           <button class="menu-button" type="button" data-back>Back</button>
         </nav>
       </div>
@@ -188,7 +192,7 @@
           <button class="menu-button primary" id="result-save" type="button">Save Result</button>
           <a class="menu-button" id="result-history" href="{{ url_for('players.history') }}" hidden>Player History</a>
           {% if not g.player and not config.STATIC_PREVIEW %}
-          <a class="menu-button" href="{{ url_for('players.sign_in') }}">Sign In to Save Future Runs</a>
+          <a class="menu-button" id="result-sign-in" href="{{ url_for('players.sign_in') }}">Sign In to Save Future Runs</a>
           {% endif %}
           <button class="menu-button" id="result-retry" type="button">Fly Again</button>
           <button class="menu-button" id="result-return" type="button">Return to Main Menu</button>
