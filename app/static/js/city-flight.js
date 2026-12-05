@@ -17,6 +17,8 @@ function createChaseCamera(trace) {
   const direction = new THREE.Vector3();
   const focus = new THREE.Vector3();
   const orbit = new THREE.Vector3();
+  const followTarget = new THREE.Vector3();
+  const followError = new THREE.Vector3();
   const shoulderRay = new THREE.Vector3();
   const sight = new THREE.Vector3();
   let yaw = 0, pitch = 0.22, targetYaw = 0, targetPitch = pitch, distance = 3.05;
@@ -37,6 +39,10 @@ function createChaseCamera(trace) {
     pitch += (targetPitch - pitch) * blend;
     target.copy(position);
     target.y += PHYSICS.halfHeight * 1.28;
+    if (snap || physics.flying) followTarget.copy(target);
+    else followTarget.lerp(target,1-Math.exp(-12*dt));
+    followError.subVectors(followTarget,target).clampLength(0,.23);
+    followTarget.copy(target).add(followError);
     const speed = Math.hypot(physics.velocity.x, physics.velocity.z);
     const rush = physics.flying ? THREE.MathUtils.smoothstep(speed, 6, PHYSICS.boost) : 0;
     const response = snap ? 1 : 1 - Math.exp(-3.2 * dt);
@@ -68,13 +74,14 @@ function createChaseCamera(trace) {
     orbit.copy(direction).multiplyScalar(distance);
     orbit.x += Math.cos(yaw) * shoulder;
     orbit.z -= Math.sin(yaw) * shoulder;
+    orbit.add(followError);
     const span = orbit.length();
     if (span > 0.001) {
       shoulderRay.copy(orbit).multiplyScalar(1 / span);
       orbit.multiplyScalar(trace(target, shoulderRay, span) / span);
     }
     camera.position.copy(target).add(orbit);
-    focus.copy(target);
+    focus.copy(followTarget);
     focus.x += Math.cos(yaw) * shoulder * 0.32;
     focus.z -= Math.sin(yaw) * shoulder * 0.32;
     sight.lerp(focus, snap ? 1 : 1 - Math.exp(-14 * dt));

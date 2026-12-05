@@ -3,10 +3,10 @@ import * as THREE from "three";
 export const PHYSICS = Object.freeze({
   step: 1 / 60, maxFrame: 0.1,
   gravity: 19, mass: 95, halfHeight: 0.925, radius: 0.39,
-  walk: 3.0, run: 6.0, precision: 5, cruise: 14, boost: 29, upgradeBoost: 5,
+  walk: 1.55, run: 4.15, precision: 5, cruise: 14, boost: 29, upgradeBoost: 5,
   climb: 10, descend: 12, dive: 19, jump: 8, terminal: 35,
-  groundAcceleration: 30, flightAcceleration: 12, boostAcceleration: 19,
-  groundBrake: 36, airBrake: 17, drag: 0.16, turnRate: 11
+  groundAcceleration: 15, flightAcceleration: 12, boostAcceleration: 19,
+  groundBrake: 23, airBrake: 17, drag: 0.16, turnRate: 14
 });
 
 export function turnToward(suit, heading, rate, dt) {

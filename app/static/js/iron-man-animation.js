@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { buildGroundClip, WALK_STRIDE, RUN_STRIDE } from "./iron-man-gait.js";
 import { PHYSICS } from "./iron-man-motion.js";
 
 const lerp = THREE.MathUtils.lerp;
@@ -19,10 +20,13 @@ export function createIronManAnimator(armor, clips) {
   let chargeAge = 0;
 
   // The mixer owns skeletal transforms. Attitude is applied outside the rig.
-  function prepare(name, candidates, inPlace = false) {
-    const original = candidates.map(candidate => source.get(candidate)).find(Boolean);
+  function prepare(name, candidates, inPlace = false, generated = null) {
+    const original = generated ?? candidates.map(candidate => source.get(candidate)).find(Boolean);
     if (!original) return;
     const clip = original.clone();
+    if ((loops.includes(name) || name === "Launch" || name === "Touchdown")) {
+      clip.tracks = clip.tracks.filter(track => !/^(index|middle|ring|little|thumb)_/.test(track.name));
+    }
     const root = clip.tracks.find(track => track.name === "root.position");
     if (root) {
       const y = root.values[1];
@@ -44,9 +48,11 @@ export function createIronManAnimator(armor, clips) {
     }
   }
 
-  for (const name of loops) prepare(name, name === "Hover" ? ["Hover Stabilization", name] : [name]);
+  for (const name of loops) prepare(name, name === "Hover" ? ["Hover Stabilization", name] : [name], false,
+    ["Idle", "Walk", "Run"].includes(name) ? buildGroundClip(armor,name) : null);
   prepare("Launch", ["Rapid Takeoff", "Flight Takeoff"], true);
-  prepare("Touchdown", ["Soft Vertical Landing", "Landing"], true);
+  const landing = buildGroundClip(armor,"Touchdown");
+  prepare("Touchdown", ["Soft Vertical Landing", "Landing"], true, landing);
   prepare("Charge", ["Repulsor Dual", "Arm Raise"], true);
   prepare("Guard", ["Arm Raise"], true);
   transient.set("Guard", { duration: 0.44, start: 0, rate: 2.5 });
@@ -62,7 +68,7 @@ export function createIronManAnimator(armor, clips) {
     if (action) transient.set(name, { duration: action.getClip().duration, start: 0, rate: 1, cue });
   }
   // The soft landing action marks contact at 0.933 s. Start slightly before it.
-  transient.set("Touchdown", { duration: 0.52, start: 0.88, rate: 1.85 });
+  transient.set("Touchdown", landing ? { duration: .55, start: 0, rate: 1 } : { duration: .52, start: .88, rate: 1.85 });
   transient.set("Launch", { duration: 0.41, start: 0.13, rate: 1.8 });
 
   function stopOverlay() {
@@ -91,8 +97,8 @@ export function createIronManAnimator(armor, clips) {
     airborneTime = grounded ? 0 : airborneTime + dt;
     previousFlight = physics.flying;
     previousGround = grounded;
-    const travel = THREE.MathUtils.smoothstep(speed, 0.15, 1.5);
-    const run = THREE.MathUtils.smoothstep(speed, PHYSICS.walk - 0.2, PHYSICS.run - 0.25);
+    const travel = THREE.MathUtils.smoothstep(speed, 0.12, 0.95);
+    const run = THREE.MathUtils.smoothstep(speed, PHYSICS.walk + 0.18, PHYSICS.run - 0.65);
     const forward = THREE.MathUtils.smoothstep(speed, 2, 13) * (physics.landing ? 0.15 : 1);
     const tuck = 0.36 + 0.12 * (1 - THREE.MathUtils.smoothstep(Math.abs(physics.velocity.y), 0, 9));
     const targets = physics.flying
@@ -107,7 +113,7 @@ export function createIronManAnimator(armor, clips) {
       total += value;
     });
 
-    if (grounded) stridePhase = (stridePhase + speed * dt / lerp(2.2, 3.7, run)) % 1;
+    if (grounded) stridePhase = (stridePhase + speed * dt / (lerp(WALK_STRIDE, RUN_STRIDE, run) * (armor.parent?.scale.x || 1))) % 1;
     for (const name of ["Walk", "Run"]) {
       const action = actions.get(name);
       if (action) action.time = stridePhase * action.getClip().duration;
