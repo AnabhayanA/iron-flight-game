@@ -1,0 +1,71 @@
+:root {
+  --menu-dark: #110d10;
+  --menu-panel: #1a1219;
+  --menu-accent: #ea6950;
+  --menu-gold: #f2bc80;
+  --menu-edge: #e9aa8154;
+  --menu-focus: #ffd39e;
+}
+.game-view #city-menu.paused-overlay,
+.game-view .paused-overlay {
+  background: linear-gradient(90deg,#100b11f5 0%,#100b11dc 37%,#100b116a 72%,#100b117f);
+}
+.game-view .paused-overlay .menu-panel h2,
+.player-view .player-panel h1,
+.game-view .armor-info h2 {
+  color: var(--ink);
+  font: italic 900 clamp(2rem,6vw,4.25rem)/.95 system-ui,sans-serif;
+  letter-spacing: -.065em;
+}
+.pause-objective {
+  margin: 0 0 14px;
+  padding: 9px 13px;
+  border-left: 2px solid var(--menu-accent);
+  background: #21151dbd;
+}
+.pause-objective h3 {
+  margin: 0 0 4px;
+  color: var(--menu-gold);
+  font-size: .69rem;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+}
+.pause-objective p { margin: 0; color: var(--ink); font-size: .9rem; }
+.game-view .paused-overlay .menu-button,
+.game-view .armor-info .menu-button,
+.player-view .menu-button {
+  border: 1px solid var(--menu-edge);
+  border-left: 2px solid var(--menu-gold);
+  background: var(--menu-panel);
+  transition: background-color .16s ease,border-color .16s ease;
+}
+.game-view .paused-overlay .menu-button.primary,
+.player-view .menu-button.primary { background: #822c29; }
+.game-view .paused-overlay :is(.menu-button,select):focus-visible,
+.game-view .armor-info :is(.menu-button,select):focus-visible,
+.player-view :is(.menu-button,input,a):focus-visible {
+  outline: 2px solid var(--menu-focus);
+  outline-offset: 2px;
+}
+.game-view .paused-overlay .menu-button:not(:disabled):hover,
+.game-view .armor-info .menu-button:not(:disabled):hover,
+.player-view .menu-button:not(:disabled):hover { background: #48242a; border-color: var(--menu-gold); }
+#flight-hud { background: linear-gradient(#130d16be,transparent); }
+#flight-hud #city-location { color: var(--menu-gold); }
+#flight-objective { color: var(--ink); }
+#city-hint { background: #171018e6; border-left: 2px solid var(--menu-accent); }
+#city-pause { background: var(--menu-panel); border-color: var(--menu-edge); }
+.armor-info { background: linear-gradient(155deg,#241923,#110d13 68%); }
+.armor-layout { border-color: var(--menu-edge); }
+.player-view { background: radial-gradient(ellipse at top right,#371920,var(--menu-dark) 66%); }
+.player-panel input, .game-view .paused-overlay select { background: var(--menu-panel); color: var(--ink); border: 1px solid var(--menu-edge); }
+.player-panel th,.player-panel td { border-color: var(--menu-edge); }
+.player-panel .back-link { color: var(--menu-gold); }
+@media (max-width: 600px) {
+  .game-view #city-menu.paused-overlay,.game-view .paused-overlay { background: #110d10e8; }
+  .game-view #city-menu .menu-button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-view .paused-overlay .menu-button,.game-view .armor-info .menu-button,.player-view .menu-button { transition:none; }
+}
+.account-signout { margin-top: 20px; }

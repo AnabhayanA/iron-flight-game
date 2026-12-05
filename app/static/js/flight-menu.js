@@ -4,6 +4,8 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
     main: find("flight-menu"), pause: find("city-menu"), modes: find("flight-modes"),
     settings: find("flight-settings"), suits: find("flight-suits"), controls: find("flight-controls"), result: find("flight-result")
   };
+  const pauseObjective = find("pause-objective");
+  const currentObjective = find("flight-objective");
   const canvas = find("city");
   const hud = find("flight-hud");
   const hint = find("city-hint");
@@ -21,6 +23,9 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
 
   function show(next) {
     screen = next;
+    if (next === "pause" && pauseObjective) {
+      pauseObjective.textContent = currentObjective.textContent.trim() || "Explore Midtown at your own pace.";
+    }
     for (const [name, panel] of Object.entries(panels)) panel.hidden = name !== next;
     const playing = next === "play";
     hud.hidden = hint.hidden = canvas.inert = !playing;

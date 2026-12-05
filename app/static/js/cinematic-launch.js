@@ -1,7 +1,7 @@
 const shots = [
   ["02-superhero-landing.webp", "Landing", "Press F in flight to begin a controlled landing."],
   ["03-forward-flight.webp", "Flight", "Hold Space to climb or C to descend."],
-  ["04-repulsor-combat.webp", "Repulsors", "Press Q to ready the suit on the ground. Use 1 or 2 for a palm repulsor."],
+  ["04-repulsor-combat.webp", "Repulsors", "Press Q to ready the suit on the ground. Use 1 for both palms, 4 for left, or 5 for right."],
   ["05-midtown-rooftop.webp", "Recon", "Approach rooftops slowly and look for a clear landing area."]
 ];
 

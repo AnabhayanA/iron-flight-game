@@ -29,7 +29,7 @@ def test_homepage_has_game_title(client):
 def test_mode_selection_exists(client):
     response = client.get("/")
 
-    assert b"Select Mode" in response.data
+    assert b"Change Activity" in response.data
     assert b"Flight Trials" in response.data
     assert b"Combat Training" in response.data
     assert b'data-world="v3"' in response.data

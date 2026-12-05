@@ -6,6 +6,7 @@
   <title>Iron Flight | Midtown Manhattan</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/city-view.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/flight-menu.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/v3-interface.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/armor-collection.css') }}">
   {% if midtown_v3 %}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/cinematic-launch.css', v=3) }}">
@@ -90,10 +91,14 @@
     <section id="city-menu" class="flight-overlay paused-overlay" aria-labelledby="pause-title" hidden>
       <div class="menu-panel">
         <h2 id="pause-title">Paused</h2>
+        <section class="pause-objective" aria-labelledby="pause-objective-title">
+          <h3 id="pause-objective-title">Current Objective</h3>
+          <p id="pause-objective"></p>
+        </section>
         <nav class="menu-stack" aria-label="Pause menu">
-          <button class="menu-button primary" id="city-resume" type="button">Resume</button>
-          <button class="menu-button" type="button" data-open="modes">Change Mode</button>
-          <button class="menu-button" id="flight-restart" type="button">Restart Activity</button>
+          <button class="menu-button primary" id="city-resume" type="button">Resume Game</button>
+          <button class="menu-button" id="flight-restart" type="button">Restart Checkpoint</button>
+          <button class="menu-button" type="button" data-open="modes">Change Activity</button>
           <button class="menu-button" type="button" data-open="controls">Controls</button>
           <button class="menu-button" type="button" data-open="suits">Hall of Armor</button>
           <button class="menu-button" type="button" data-open="settings">Settings</button>
@@ -103,7 +108,7 @@
     </section>
     <section id="flight-modes" class="flight-overlay paused-overlay" aria-labelledby="modes-title" hidden>
       <div class="menu-panel">
-        <h2 id="modes-title">Select Mode</h2>
+        <h2 id="modes-title">Change Activity</h2>
         <nav class="menu-stack" aria-label="Midtown activities">
           <button class="menu-button" type="button" data-mode="free">Free Roam <small>Explore Midtown</small></button>
           <button class="menu-button" type="button" data-mode="flight">Flight Trials <small>Climb to 8 m and land at the marker</small></button>

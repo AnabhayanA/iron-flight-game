@@ -32,10 +32,10 @@ Open [the local game](http://127.0.0.1:5002/). Save the two generated passwords 
 
 ## Live demonstration
 
-1. Sign in as Pilot A. Select **Select Mode → Flight Check**.
+1. Sign in as Pilot A. Select **Flight Trials**.
 2. Press **F**, then hold **Space** until the objective changes. Release Space, press **F** again, and land inside the ring. Avoid horizontal movement for an easy first run.
 3. Show the mission name, status, score, and time. Select **Save Result**, then open **Player History**.
-4. Return to the main menu and sign out. Sign back in as A and find the same flight and personal best. Change A’s display name in **My Account**.
+4. Return to the main menu, open **My Account**, and sign out. Sign back in as A and find the same flight and personal best. Change A’s display name in **My Account**.
 5. Sign out and sign in as B. A’s result is absent from B’s history. During the presentation, use the integration test to demonstrate that a direct request for A’s result also returns 404 for B.
 
 ## Optional suit progression demonstration
@@ -57,7 +57,13 @@ The remaining eight Marks are marked Coming Soon. The preview loader accepts an 
 
 - A vertical flight check demonstrates takeoff, hover, landing, and persistence in about half a minute in the browser test without asking a new player to aim or navigate traffic.
 - The startup screen tracks real loading milestones and GLB transfer progress where byte totals are available. The CSS reactor is independent of V004’s lighting.
-- Midtown is the public game world. Free Roam, Flight Check, and Suit Training share it. Combat and Patrol are marked unavailable in the unified menu. Earlier gameplay code and evidence remain in the repository.
+- Midtown is the public game world. Free Roam, Flight Trials, and Combat Training share it. Flight Trials currently offers the vertical climb-and-land check. Combat Training is suit practice with no enemies. Story menu entries stay disabled pending a playable chapter. Earlier gameplay code and evidence remain in the repository.
+
+## V3 sprint verification
+
+On the isolated local Flask demo, Pilot A completed Flight Trials and saved **660 points in 34.06 seconds**. The account display-name update and saved record survived restarting Flask and signing back in. Signing out redirected the private history page to Sign In. Pilot B saw an empty history. The integration suite separately probes the owner-only result API, invalid time submissions, duplicate saves, CSRF, password hashing, and database reopening.
+
+Short Intel UHD browser samples reported **25 FPS walking** at 1280 × 720, **26 FPS during suit practice** at 1177 × 662, and **28 FPS in flight** at 1075 × 604. Adaptive resolution changed between samples, so these are descriptive readings rather than a controlled performance comparison. No enemy-combat performance measurement exists for this checkpoint.
 
 ## Verified checks
 
