@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/flight-menu.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/armor-collection.css') }}">
   {% if midtown_v3 %}
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/cinematic-launch.css', v=2) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/cinematic-launch.css', v=3) }}">
   <link rel="preload" as="image" href="{{ url_for('static', filename='cinematic/06-title-combat.webp') }}">
   {% endif %}
   <script type="importmap">
@@ -60,32 +60,20 @@
         <p class="location-label">MIDTOWN MANHATTAN</p>
         <h1 id="menu-title" class="flight-title">{% if midtown_v3 %}<span>IRON</span> <span>FLIGHT</span>{% else %}IRON FLIGHT{% endif %}</h1>
         <nav class="menu-stack" aria-label="Main menu">
-          <button class="menu-button primary" id="flight-play" type="button">{{ "Free Roam" if midtown_v3 else "Play" }}</button>
-          <button class="menu-button" type="button" data-open="modes">Select Mode</button>
-          {% if pages_preview %}
-          {% if midtown_v3 %}
-          <a class="menu-button" href="{{ url_for('home') }}">Original Midtown</a>
+          <button class="menu-button" type="button" disabled>Continue Story</button>
+          <button class="menu-button" type="button" disabled>New Story</button>
+          <button class="menu-button primary" id="flight-play" type="button">Free Roam</button>
+          <button class="menu-button" type="button" data-mode="flight">Flight Trials</button>
+          <button class="menu-button" type="button" data-mode="training">Combat Training</button>
+          <button class="menu-button" type="button" data-open="suits">Hall of Armor</button>
+          {% if config.STATIC_PREVIEW %}
+          <button class="menu-button" type="button" title="Requires the account server" disabled>Player History</button>
+          <button class="menu-button" type="button" title="Requires the account server" disabled>My Account</button>
           {% else %}
-          <a class="menu-button" href="{{ request.script_root }}/preview/v3/">Environment V3 Preview</a>
-          {% endif %}
-          <a class="menu-button" href="{{ url_for('architecture_lab', scene='environment') }}">Environment Lab</a>
-          {% endif %}
-          {% if not config.STATIC_PREVIEW %}
           <a class="menu-button" href="{{ url_for('players.history') }}">Player History</a>
           <a class="menu-button" href="{{ url_for('players.account') }}">My Account</a>
           {% endif %}
-          <button class="menu-button" type="button" data-open="suits">Hall of Armor</button>
           <button class="menu-button" type="button" data-open="settings">Settings</button>
-          {% if not config.STATIC_PREVIEW %}
-          {% if g.player %}
-          <form action="{{ url_for('players.sign_out') }}" method="post">
-            <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
-            <button class="menu-button" type="submit">Sign Out</button>
-          </form>
-          {% else %}
-          <a class="menu-button" href="{{ url_for('players.sign_in') }}">Sign In</a>
-          {% endif %}
-          {% endif %}
         </nav>
       </div>
     </section>
@@ -118,10 +106,8 @@
         <h2 id="modes-title">Select Mode</h2>
         <nav class="menu-stack" aria-label="Midtown activities">
           <button class="menu-button" type="button" data-mode="free">Free Roam <small>Explore Midtown</small></button>
-          <button class="menu-button" type="button" data-mode="flight">Flight Check <small>Climb to 8 m and land at the marker</small></button>
-          <button class="menu-button" type="button" data-mode="training">Suit Training <small>Practice V004 movement and repulsors</small></button>
-          <button class="menu-button" type="button" disabled>Combat <small>Unavailable in Midtown</small></button>
-          <button class="menu-button" type="button" disabled>Patrol <small>Unavailable</small></button>
+          <button class="menu-button" type="button" data-mode="flight">Flight Trials <small>Climb to 8 m and land at the marker</small></button>
+          <button class="menu-button" type="button" data-mode="training">Combat Training <small>Practice V004 movement and repulsors</small></button>
           <button class="menu-button" type="button" data-back>Back</button>
         </nav>
       </div>

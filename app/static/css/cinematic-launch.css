@@ -88,12 +88,12 @@
   font-size: 1.14rem;
 }
 .cinematic-launch #flight-menu .menu-button.primary::before,
-.cinematic-launch #flight-menu .menu-button:hover::before,
+.cinematic-launch #flight-menu .menu-button:hover:not(:disabled)::before,
 .cinematic-launch #flight-menu .menu-button:focus-visible::before {
   opacity: 1;
   transform: scaleX(1);
 }
-.cinematic-launch #flight-menu .menu-button:hover,
+.cinematic-launch #flight-menu .menu-button:hover:not(:disabled),
 .cinematic-launch #flight-menu .menu-button:focus-visible {
   color: #fff0de;
   background: #a64e381f;

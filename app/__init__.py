@@ -1,7 +1,6 @@
-import os
 from pathlib import Path
 
-from flask import Flask, abort, render_template, request, send_from_directory
+from flask import Flask, abort, render_template, send_from_directory
 
 from .armor import CATALOG
 from .players import init_players
@@ -16,11 +15,7 @@ def create_app(config=None):
     @app.get("/city")
     @app.get("/")
     def home():
-        midtown_v3 = app.config.get("PAGES_V3_EXPORT") or (not app.config.get("STATIC_PREVIEW")
-                      and os.getenv("IRON_FLIGHT_MIDTOWN_V3") == "1"
-                      and request.args.get("world") == "v3")
-        return render_template("city.html", armor_catalog=CATALOG, midtown_v3=midtown_v3,
-                               pages_preview=app.config.get("PAGES_BUILD", False))
+        return render_template("city.html", armor_catalog=CATALOG, midtown_v3=True)
 
     @app.get("/architecture-lab/")
     def architecture_lab():

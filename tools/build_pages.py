@@ -12,7 +12,7 @@ from app import create_app
 
 
 def build(destination: Path, base: str) -> None:
-    app = create_app({"STATIC_PREVIEW": True, "PAGES_BUILD": True})
+    app = create_app({"STATIC_PREVIEW": True})
     static = ROOT / "app" / "static"
     entry = static / "js" / "city-flight.js"
     revision = hashlib.sha256(entry.read_bytes()).hexdigest()[:12]
@@ -21,7 +21,6 @@ def build(destination: Path, base: str) -> None:
              ("/architecture-lab/", "architecture-lab/index.html"), ("/city", "preview/v3/index.html")]
     with app.test_client() as client:
         for route, filename in pages:
-            app.config["PAGES_V3_EXPORT"] = filename == "preview/v3/index.html"
             response = client.get(route, environ_overrides={"SCRIPT_NAME": base})
             if response.status_code != 200:
                 raise RuntimeError(f"Unable to render {route}: HTTP {response.status_code}")
@@ -37,7 +36,7 @@ def build(destination: Path, base: str) -> None:
         shutil.copytree(static / name, destination / "static" / name, dirs_exist_ok=True)
     exported_entry = destination / "static" / "js" / entry.name
     exported_entry.replace(exported_entry.with_name(entry_name))
-    # Older cached HTML still imports the original entry URL.
+    # Cached Pages HTML can still import the original entry URL.
     exported_entry.write_text(f'export {{ startCityFlight }} from "./{entry_name}";\n', encoding="utf-8")
     for name in (
         "armor-catalog.json",

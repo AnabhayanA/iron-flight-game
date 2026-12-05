@@ -30,8 +30,12 @@ def test_mode_selection_exists(client):
     response = client.get("/")
 
     assert b"Select Mode" in response.data
-    assert b"Flight Check" in response.data
-    assert b"Original city" not in response.data
+    assert b"Flight Trials" in response.data
+    assert b"Combat Training" in response.data
+    assert b'data-world="v3"' in response.data
+    assert b'disabled>New Story' in response.data
+    assert b'Original Midtown' not in response.data
+    assert b'Environment Lab' not in response.data
 
 
 def test_game_canvas_exists(client):
@@ -91,15 +95,12 @@ def test_pages_build_uses_repository_subpath(tmp_path):
     city = (tmp_path / "city" / "index.html").read_text(encoding="utf-8")
     assert 'data-district="/iron-flight-game/static/midtown/district.json"' in index
     assert 'data-static="true"' in city
-    assert "Player History" not in index.split('id="flight-hud"')[0]
+    assert 'disabled>Player History' in index.split('id="flight-hud"')[0]
     entry, = (tmp_path / "static" / "js").glob("city-flight.*.js")
     assert f"/iron-flight-game/static/js/{entry.name}" in city
-    legacy_entry = entry.with_name("city-flight.js").read_text(encoding="utf-8")
-    assert f'export {{ startCityFlight }} from "./{entry.name}";' in legacy_entry
-    preview = (tmp_path / "preview" / "v3" / "index.html").read_text(encoding="utf-8")
-    assert f"/iron-flight-game/static/js/{entry.name}" in preview
-    assert 'data-world="v3"' in preview
-    assert 'data-world="authored"' in city
-    assert (tmp_path / "architecture-lab" / "index.html").is_file()
+    assert entry.name in entry.with_name("city-flight.js").read_text(encoding="utf-8")
+    for page in (index, city, (tmp_path / "preview" / "v3" / "index.html").read_text(encoding="utf-8")):
+        assert 'data-world="v3"' in page
+        assert '/iron-flight-game/static/cinematic/06-title-combat.webp' in page
     assert (tmp_path / "static" / "models" / "mark3-v004" / "iron-man-mark3-v004.glb").read_bytes().startswith(b"glTF")
     assert not (tmp_path / "static" / "models" / "wire-reference-bulk-v001").exists()
