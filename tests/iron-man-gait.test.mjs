@@ -11,6 +11,7 @@ const hooks = registerHooks({
 });
 const THREE = await import(vendor.href);
 const { buildGroundClip, gaitSample, WALK_STRIDE, RUN_STRIDE } = await import("../app/static/js/iron-man-gait.js");
+const { createIronManAnimator, aerialArmTrack } = await import("../app/static/js/iron-man-animation.js");
 hooks.deregister();
 
 function createRig() {
@@ -75,4 +76,43 @@ test("V004 touchdown absorbs impact and recovers with its feet planted", () => {
   assert.ok(foot.getWorldPosition(new THREE.Vector3()).distanceTo(initialFoot) < .025);
   mixer.setTime(.54);
   assert.ok(Math.abs(hip.position.y-initialHeight) < .01);
+});
+
+test("the aerial mask includes arm articulation and excludes body motion", () => {
+  assert.ok(aerialArmTrack({name:"handL.quaternion"}));
+  assert.ok(aerialArmTrack({name:"index_2.R.quaternion"}));
+  for (const name of ["pelvis.quaternion","root.position","thighR.quaternion","handL.position"]) {
+    assert.equal(aerialArmTrack({name}),false);
+  }
+});
+
+test("aerial repulsors consume one cue while preserving the flight leg pose", () => {
+  const angles = (name,axis,radians) => {
+    const pose = new THREE.Quaternion().setFromAxisAngle(axis,radians);
+    return new THREE.QuaternionKeyframeTrack(name+".quaternion",[0,1],[...pose.toArray(),...pose.toArray()]);
+  };
+  const axis = new THREE.Vector3(1,0,0);
+  const clips = [
+    new THREE.AnimationClip("Hover",1,[angles("thighL",axis,.81),angles("upper_armL",axis,.20)]),
+    new THREE.AnimationClip("Repulsor Left",1,[angles("thighL",axis,2.00),angles("upper_armL",axis,1.26)])
+  ];
+  const rig = createRig();
+  const animator = createIronManAnimator(rig,clips);
+  const physics = {flying:true,grounded:false,landing:false,velocity:{y:0}};
+  const step = (count) => { for (let i=0;i<count;i++) animator(1/60,physics,0,false); };
+  step(70);
+  const leg = rig.getObjectByName("thighL");
+  const original = leg.quaternion.clone();
+  let hits = 0;
+  const fire = () => hits++;
+  assert.ok(animator.attack("left",fire,{aerial:true,atCue:true}));
+  assert.equal(animator.attack("left",fire,{aerial:true,atCue:true}),false);
+  step(16);
+  assert.equal(hits,1);
+  assert.ok(leg.quaternion.angleTo(original) < .001);
+  step(40);
+  assert.ok(animator.attack("left",fire,{aerial:true,atCue:true}));
+  physics.landing = true;
+  step(30);
+  assert.equal(hits,1);
 });

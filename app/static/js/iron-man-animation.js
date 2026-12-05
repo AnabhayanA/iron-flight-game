@@ -3,6 +3,11 @@ import { buildGroundClip, WALK_STRIDE, RUN_STRIDE } from "./iron-man-gait.js";
 import { PHYSICS } from "./iron-man-motion.js";
 
 const lerp = THREE.MathUtils.lerp;
+const aerialRepulsors = new Set(["left", "right", "dual"]);
+
+export function aerialArmTrack(track) {
+  return /^(shoulder|upper_arm|forearm|hand|palm_flash|(?:index|middle|ring|little|thumb)_[123])\.?[LR]\.quaternion$/.test(track.name);
+}
 
 export function createIronManAnimator(armor, clips) {
   const source = new Map(clips.map(clip => [clip.name, clip]));
@@ -10,6 +15,7 @@ export function createIronManAnimator(armor, clips) {
   const loops = ["Idle", "Walk", "Run", "Hover", "Forward Flight"];
   const weights = new Map(loops.map(name => [name, Number(name === "Idle")]));
   const actions = new Map();
+  const arms = new Map();
   const transient = new Map();
   let previousFlight = false;
   let previousGround = true;
@@ -20,7 +26,7 @@ export function createIronManAnimator(armor, clips) {
   let chargeAge = 0;
 
   // The mixer owns skeletal transforms. Attitude is applied outside the rig.
-  function prepare(name, candidates, inPlace = false, generated = null) {
+  function prepare(name, candidates, inPlace = false, generated = null, masked = false) {
     const original = generated ?? candidates.map(candidate => source.get(candidate)).find(Boolean);
     if (!original) return;
     const clip = original.clone();
@@ -34,6 +40,20 @@ export function createIronManAnimator(armor, clips) {
         root.values[i] = root.values[0];
         root.values[i + 1] = inPlace ? 0 : root.values[i + 1] - y;
         root.values[i + 2] = root.values[2];
+      }
+    }
+    if (masked) {
+      clip.tracks = clip.tracks.filter(aerialArmTrack);
+      if (!clip.tracks.length) return;
+    }
+    if (!inPlace) {
+      const armTracks = clip.tracks.filter(aerialArmTrack);
+      if (armTracks.length) {
+        const arm = mixer.clipAction(new THREE.AnimationClip(name+" arms",clip.duration,armTracks));
+        arm.setEffectiveWeight(weights.get(name)).play();
+        arm.paused = name === "Walk" || name === "Run";
+        arms.set(name,arm);
+        clip.tracks = clip.tracks.filter(track => !aerialArmTrack(track));
       }
     }
     const action = mixer.clipAction(clip);
@@ -65,7 +85,14 @@ export function createIronManAnimator(armor, clips) {
   ]) {
     prepare(name, [clip], true);
     const action = actions.get(name);
-    if (action) transient.set(name, { duration: action.getClip().duration, start: 0, rate: 1, cue });
+    if (action) {
+      const timing = { duration: action.getClip().duration, start: 0, rate: 1, cue };
+      transient.set(name,timing);
+      if (aerialRepulsors.has(name)) {
+        prepare("air-"+name,[clip],true,null,true);
+        transient.set("air-"+name,{...timing,masked:true});
+      }
+    }
   }
   // The soft landing action marks contact at 0.933 s. Start slightly before it.
   transient.set("Touchdown", landing ? { duration: .55, start: 0, rate: 1 } : { duration: .52, start: .88, rate: 1.85 });
@@ -82,7 +109,7 @@ export function createIronManAnimator(armor, clips) {
     stopOverlay();
     const timing = { ...transient.get(name) };
     if (atCue && timing.cue !== undefined) {
-      timing.start = Math.max(0, timing.cue - 0.045);
+      timing.start = Math.max(0, timing.cue - (timing.masked ? .14 : .045));
       timing.duration = Math.min(0.44, timing.duration - timing.start + 0.16);
     }
     overlay = { action, age: 0, onCue, ...timing };
@@ -94,6 +121,11 @@ export function createIronManAnimator(armor, clips) {
     if (physics.flying && !physics.landing && !previousFlight && previousGround) playOverlay("Launch");
     const grounded = physics.grounded && !physics.flying;
     if (grounded && (previousFlight || airborneTime > 0.08)) playOverlay("Touchdown");
+    if (physics.landing && overlay?.masked && !overlay.cancelled) {
+      overlay.cancelled = true;
+      overlay.onCue = null;
+      overlay.duration = Math.min(overlay.duration,overlay.age+.16);
+    }
     airborneTime = grounded ? 0 : airborneTime + dt;
     previousFlight = physics.flying;
     previousGround = grounded;
@@ -117,15 +149,19 @@ export function createIronManAnimator(armor, clips) {
     for (const name of ["Walk", "Run"]) {
       const action = actions.get(name);
       if (action) action.time = stridePhase * action.getClip().duration;
+      const arm = arms.get(name);
+      if (arm) arm.time = stridePhase * arm.getClip().duration;
     }
 
     let emphasis = 0;
+    let masked = false;
     let fire;
     if (overlay) {
       overlay.age += dt;
       if (overlay.age >= overlay.duration) stopOverlay();
       else {
         const { action, age, duration, start, rate } = overlay;
+        masked = overlay.masked;
         emphasis = THREE.MathUtils.smoothstep(age, 0, 0.09)
           * (1 - THREE.MathUtils.smoothstep(age, duration - 0.16, duration));
         action.time = Math.min(action.getClip().duration - 0.001, start + age * rate);
@@ -147,7 +183,10 @@ export function createIronManAnimator(armor, clips) {
     }
     loops.forEach(name => {
       const action = actions.get(name);
-      if (action) action.setEffectiveWeight(total > 0.001 ? weights.get(name) / total * (1 - emphasis) : 0);
+      if (!action) return;
+      const base = total > .001 ? weights.get(name)/total : 0;
+      action.setEffectiveWeight(base * (masked ? 1 : 1-emphasis));
+      arms.get(name)?.setEffectiveWeight(base * (1-emphasis));
     });
     mixer.update(dt);
     if (!charging && chargeWeight < 0.001) {
@@ -157,9 +196,10 @@ export function createIronManAnimator(armor, clips) {
     fire?.();
   }
 
-  update.attack = (name, onCue, { atCue = false } = {}) => {
+  update.attack = (name, onCue, { atCue = false, aerial = false } = {}) => {
+    if (aerial) name = "air-"+name;
     if (!transient.has(name) || !actions.has(name)) return false;
-    if (overlay && (!atCue || ["Launch", "Touchdown"].some(update.transitioning))) return false;
+    if (overlay && (aerial || !atCue || ["Launch", "Touchdown"].some(update.transitioning))) return false;
     playOverlay(name, onCue, atCue);
     return true;
   };
@@ -177,6 +217,8 @@ export function createIronManAnimator(armor, clips) {
       const action = actions.get(name);
       if (action) action.time = 0;
       action?.setEffectiveWeight(idle);
+      const arm = arms.get(name);
+      if (arm) { arm.time = 0; arm.setEffectiveWeight(idle); }
     }
     mixer.update(0);
   };

@@ -121,7 +121,10 @@ export async function loadMidtownV3(scene, renderer, progress) {
     heading:-Math.PI/2,
     assetMs,
     daylight,
-    setRange(range) { detailRange = Math.min(155,range*.58); },
+    setRange(range) {
+      // Keep shells visible while reducing small trim in lower graphics presets.
+      detailRange = Math.min(155,range*.19);
+    },
     setDensity(crowd) { citizenToggle.checked = crowd !== "off"; },
     get activePedestrians() { return citizenToggle.checked ? 8 : 0; },
     get population() { return living.counts(); },

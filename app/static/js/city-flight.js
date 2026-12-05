@@ -218,6 +218,8 @@ export async function startCityFlight() {
   marker.visible = false;
   scene.add(marker);
   let ready = false;
+  let aerialFeedback = "";
+  let aerialFeedbackTime = 0;
   let frameCount = 0, sampleTime = 0;
   const presets = {
     low: [0.60, 0, 400], medium: [0.78, 1024, 610], high: [1, 1536, 745], ultra: [1.25, 2048, 875]
@@ -288,6 +290,7 @@ export async function startCityFlight() {
     physics.reset(spawn.x, spawn.y, spawn.z);
     character.reset();
     ready = false;
+    aerialFeedbackTime = 0;
     midtown.update(spawn, physics);
     chase.reset(midtown.heading);
     keys.clear();
@@ -337,10 +340,15 @@ export async function startCityFlight() {
     if (event.code === "KeyR") menu.restart();
     if (event.code === "KeyQ" && !physics.flying) ready = !ready;
     const attack = ATTACKS[event.code];
-    if (ready && attack) character.attack(attack, () => {
+    const aerial = physics.flying && !physics.landing;
+    if (attack && (ready || aerial)) character.attack(attack, () => {
       character.fire(attack, physics.trace);
+      if (aerial) {
+        aerialFeedback = {left:"Left repulsor fired",right:"Right repulsor fired",dual:"Dual repulsors fired"}[attack];
+        aerialFeedbackTime = .58;
+      }
       midtown.alertPedestrians(suit.position);
-    });
+    }, {aerial, atCue:aerial});
     if (event.code === "KeyF") ready = false;
     if (event.code === "KeyF") physics.toggleFlight();
     if (event.code === "Space" && !physics.flying) physics.jump();
@@ -424,8 +432,10 @@ export async function startCityFlight() {
     sun.position.copy(sun.target.position).add(sunOffset);
     const movement = physics.landing ? "Landing" : physics.flying ? "In flight" : physics.grounded ? (ready ? "Suit ready" : "Grounded") : "Airborne";
     readout.hidden = !physics.flying;
-    const controls = activeMode === "training" && ready ? "E charge · 1–5 attack · Q stand down"
-      : physics.flying ? "Space climb · C descend · F land · Esc pause" : "WASD move · F take off · Esc pause";
+    aerialFeedbackTime = Math.max(0,aerialFeedbackTime-dt);
+    const controls = aerialFeedbackTime > 0 && physics.flying ? aerialFeedback
+      : activeMode === "training" && ready ? "E charge · 1–5 attack · Q stand down"
+      : physics.flying ? "Space climb · C descend · F land · 1/4/5 repulsors" : "WASD move · F take off · Esc pause";
     if (hint.textContent !== controls) hint.textContent = controls;
     if (status.textContent !== movement) status.textContent = movement;
     const height = "Altitude " + Math.max(0, Math.round(physics.current.y)) + " m";
