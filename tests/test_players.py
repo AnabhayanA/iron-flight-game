@@ -58,7 +58,10 @@ def test_register_duplicate_login_and_logout(app, config):
     with sqlite3.connect(config["DATABASE"]) as db:
         password_hash = db.execute("SELECT password_hash FROM players").fetchone()[0]
     assert password_hash.startswith("scrypt:") and PASSWORD not in password_hash
-    assert login(app.test_client(), password="incorrect-password").status_code == 401
+    invalid_login = app.test_client()
+    assert login(invalid_login, password="incorrect-password").status_code == 401
+    assert invalid_login.get_cookie("iron_flight_player") is None
+    assert invalid_login.get("/api/blackout").status_code == 401
     assert client.post("/sign-out", data={"csrf_token": token(client)}).status_code == 302
     assert client.get("/history").status_code == 302
     assert login(client).status_code == 302
@@ -96,6 +99,8 @@ def test_save_validation_history_isolation_and_persistence(app, config, monkeypa
     assert result.status_code == 200
     assert result.json["score"] == 958 and result.json["status"] == "Completed"
     assert save(alice, url, elapsed=5500).json == result.json
+    with sqlite3.connect(config["DATABASE"]) as db:
+        assert db.execute("SELECT COUNT(*) FROM flight_runs WHERE saved_at IS NOT NULL").fetchone() == (1,)
     assert alice.get(url).json == result.json
     assert bob.get(url).status_code == 404 and save(bob, url).status_code == 404
     assert bob.delete(url, headers={"X-CSRF-Token": token(bob)}).status_code == 405
@@ -110,6 +115,24 @@ def test_save_validation_history_isolation_and_persistence(app, config, monkeypa
     assert fresh_client.get(url).json == result.json
     history = fresh_client.get("/history").data
     assert b"Personal best" in history and b"4.20" in history
+
+
+def test_expired_session_rejects_private_reads_and_writes(app, config):
+    client = app.test_client()
+    assert register(client).status_code == 302
+    url = begin(client)
+    csrf = token(client)
+    with sqlite3.connect(config["DATABASE"]) as db:
+        db.execute("UPDATE player_sessions SET expires = ?", (int(players.time.time()) - 1,))
+    assert client.get_cookie("iron_flight_player") is not None
+    assert client.get("/history").location.endswith("/sign-in")
+    for endpoint in (url, "/api/blackout"):
+        assert client.get(endpoint).status_code == 401
+    for endpoint in (url, "/api/flight-runs", "/api/blackout"):
+        assert client.post(endpoint, json={"elapsed_ms": 4200},
+                           headers={"X-CSRF-Token": csrf}).status_code == 401
+    with sqlite3.connect(config["DATABASE"]) as db:
+        assert db.execute("SELECT COUNT(*) FROM flight_runs WHERE saved_at IS NOT NULL").fetchone() == (0,)
 
 
 def test_update_account_and_revoke_other_sessions(app):

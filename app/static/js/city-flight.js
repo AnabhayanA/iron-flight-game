@@ -10,7 +10,7 @@ import { createFlightCheck, LANDING_RADIUS } from "./flight-check.js";
 import { loadAuthoredMidtown } from "./midtown-authored.js";
 
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight",
-  "Space", "KeyC", "KeyV", "ShiftLeft", "ShiftRight", "KeyF", "KeyR", "KeyQ", "KeyE", "KeyX", "KeyG", "KeyJ", "KeyL", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"]);
+  "Space", "KeyC", "KeyV", "ShiftLeft", "ShiftRight", "KeyF", "KeyR", "KeyQ", "KeyE", "KeyX", "KeyG", "KeyI", "KeyJ", "KeyK", "KeyL", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5"]);
 const ATTACKS = { Digit1: "dual", Digit2: "chest", Digit3: "forearm", Digit4: "left", Digit5: "right" };
 
 function createChaseCamera(trace) {
@@ -449,7 +449,8 @@ export async function startCityFlight() {
     previousTime = time;
     midtown.update(physics.current, physics);
     const orbit = Number(keys.has("KeyL")) - Number(keys.has("KeyJ"));
-    if (orbit) chase.orbit(orbit * dt, 0, 1.75);
+    const tilt = Number(keys.has("KeyK")) - Number(keys.has("KeyI"));
+    if (orbit || tilt) chase.orbit(orbit * dt, tilt * dt, 1.75 * Number(sensitivity.value));
     accumulator += dt;
     while (accumulator >= PHYSICS.step) {
       accumulator -= PHYSICS.step;
