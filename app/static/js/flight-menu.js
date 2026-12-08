@@ -1,3 +1,5 @@
+import { activeDemoPilot, recordDemoFlight } from "./demo-storage.js";
+
 export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
   const find = id => document.getElementById(id);
   const panels = {
@@ -19,6 +21,9 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
   const history = find("result-history");
   const signedIn = Boolean(arena.dataset.player);
   const staticPreview = arena.dataset.static === "true";
+  const demoPilot = staticPreview ? activeDemoPilot() : null;
+  const demoLink = find("demo-menu-link");
+  if (demoPilot && demoLink) demoLink.textContent = demoPilot.name + " · Browser Demo";
   let screen = "loading";
   let parent = "main";
   let mode = "free";
@@ -136,13 +141,18 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
 
   save.addEventListener("click", async () => {
     const current = result;
-    if (!current?.runId || save.disabled) return;
+    const localFlight = demoPilot && current?.completed && !current.story && !current.encounter;
+    if (save.disabled || (!current?.runId && !localFlight)) return;
     save.disabled = true;
     message.textContent = "Saving flight result…";
     try {
-      await post(arena.dataset.runUrl + "/" + encodeURIComponent(current.runId), { elapsed_ms: current.elapsedMs });
+      if (localFlight) {
+        recordDemoFlight(demoPilot.id, current);
+      } else {
+        await post(arena.dataset.runUrl + "/" + encodeURIComponent(current.runId), { elapsed_ms: current.elapsedMs });
+      }
       if (result !== current) return;
-      message.textContent = "Saved to your private history.";
+      message.textContent = localFlight ? "Saved in this browser." : "Saved to your private history.";
       history.hidden = false;
     } catch (error) {
       if (result !== current) return;
@@ -183,17 +193,20 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
       resultTitle.textContent = flight.story ? "System Initialization" : flight.encounter ? "Drone Intercept" : flightTitle;
       retry.textContent = flight.story ? (flight.completed ? "Replay Chapter" : "Retry Checkpoint") : flight.encounter ? "Retry Encounter" : "Fly Again";
       save.hidden = Boolean(flight.encounter);
-      if (signInResult) signInResult.hidden = Boolean(flight.encounter);
+      const localFlight = demoPilot && flight.completed && !flight.story && !flight.encounter;
+      if (signInResult) signInResult.hidden = Boolean(flight.encounter || (staticPreview && demoPilot));
       find("result-stats").textContent = `${flight.completed ? "Completed" : flight.encounter ? "Suit disabled" : "Time expired"} · ${flight.score} points · ${(flight.elapsedMs / 1000).toFixed(2)} s`;
-      save.disabled = !flight.completed || !flight.runId;
+      save.disabled = !flight.completed || (!flight.runId && !localFlight);
       history.hidden = true;
-      message.textContent = flight.completed && !flight.runId && !flight.encounter
-        ? staticPreview ? "Saving is available when running the Flask app."
+      message.textContent = flight.completed && !flight.runId && !flight.encounter && !localFlight
+        ? staticPreview ? "Choose a browser demo pilot before starting another trial to save a result."
           : signedIn ? "The server could not start this run. Try another flight to save."
             : "Sign in before starting a flight to save it."
         : "";
       if (flight.story && flight.completed) {
-        message.textContent = signedIn ? "Saving chapter checkpoint…" : "Chapter complete. Sign in to save campaign progress.";
+        message.textContent = signedIn ? "Saving chapter checkpoint…"
+          : staticPreview ? "Chapter complete. The browser demo saves Flight Trial results."
+            : "Chapter complete. Sign in to save campaign progress.";
         if (signedIn) storyWrites.then(()=>{
           if (result === flight) message.textContent = storySaved ? "Chapter checkpoint saved." : "Chapter complete. Checkpoint save failed.";
         });

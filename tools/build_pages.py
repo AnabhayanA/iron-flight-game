@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import shutil
 from pathlib import Path
+from flask import render_template
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +32,11 @@ def build(destination: Path, base: str) -> None:
             markup = markup.replace(f'href="{base}/city?', f'href="{base}/city/?')
             markup = markup.replace(f"/static/js/{entry.name}", f"/static/js/{entry_name}")
             output.write_text(markup, encoding="utf-8")
+
+    with app.test_request_context(environ_overrides={"SCRIPT_NAME": base}):
+        output = destination / "demo" / "index.html"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(render_template("browser-demo.html"), encoding="utf-8")
 
     for name in ("js", "css", "environment-assets", "vendor", "cinematic"):
         shutil.copytree(static / name, destination / "static" / name, dirs_exist_ok=True)

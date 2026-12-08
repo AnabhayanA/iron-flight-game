@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Browser Demo Pilots | Iron Flight</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/flight-menu.css') }}">
+  <script type="module" src="{{ url_for('static', filename='js/browser-demo.js') }}"></script>
+</head>
+<body class="player-view">
+  <main class="player-panel">
+    <a class="back-link" id="demo-return" href="{{ request.script_root }}/">← Main Menu</a>
+    <h1>Browser Demo Pilots</h1>
+    <p>These are simulated profiles. The demo keeps Flight Trial history in this browser, separately for each pilot. There is no server sign-in or sync.</p>
+    <div id="demo-picker" class="menu-stack"></div>
+    <noscript>Enable JavaScript to choose a browser demo pilot.</noscript>
+    <form id="demo-login" class="menu-stack" method="post">
+      <label>Demo email <input type="email" name="email" required autocomplete="off"></label>
+      <label>Demo password <input type="password" name="password" required autocomplete="off"></label>
+      <button class="menu-button primary" type="submit">Use demo credentials</button>
+    </form>
+    <p id="demo-status" role="status"></p>
+    <section id="history">
+      <h2>Browser Demo History</h2>
+      <button class="menu-button" id="demo-sign-out" type="button" hidden>Leave demo pilot</button>
+      <p id="demo-history-message"></p>
+      <ol id="demo-history-list"></ol>
+    </section>
+  </main>
+</body>
+</html>
