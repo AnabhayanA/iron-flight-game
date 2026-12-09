@@ -1,4 +1,4 @@
-import { activeDemoPilot, recordDemoFlight } from "./demo-storage.js";
+import { activeDemoPilot, demoStory, recordDemoFlight, saveDemoStory } from "./demo-storage.js";
 
 export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
   const find = id => document.getElementById(id);
@@ -29,13 +29,13 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
   let mode = "free";
   let result = null;
   let starting = false;
-  let story = JSON.parse(arena.dataset.blackout || "null");
+  let story = demoPilot ? demoStory(demoPilot.id) : JSON.parse(arena.dataset.blackout || "null");
   let storyWrites = Promise.resolve();
   let storySaved = true;
 
   function updateContinue() {
     const button = find("continue-story");
-    if (button) button.disabled = !story || story.checkpoint >= 4 || !signedIn;
+    if (button) button.disabled = !story || story.checkpoint >= 4 || !(signedIn || demoPilot);
   }
 
   function show(next) {
@@ -65,7 +65,7 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
 
   async function start(next) {
     if (starting) return;
-    if (next === "story-new" && story && signedIn
+    if (next === "story-new" && story && (signedIn || demoPilot)
         && !window.confirm("Start a new story and replace your Operation Blackout checkpoint?")) return;
     starting = true;
     let runId = null;
@@ -82,6 +82,7 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
         await storyWrites;
         story = signedIn ? await post(arena.dataset.blackoutUrl,{action:"new",run_key:story?.run_key ?? null})
           : {checkpoint:0};
+        if (demoPilot) saveDemoStory(demoPilot.id, story.checkpoint);
         storySaved = true;
         next = "story";
         const error = find("story-start-error");
@@ -163,12 +164,20 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
     }
   });
 
+  updateContinue();
   return {
     show,
     advanceStory(checkpoint) {
       if (!story || story.checkpoint !== checkpoint) return;
       const key = story.run_key;
       story.checkpoint++;
+      if (demoPilot) {
+        try {
+          saveDemoStory(demoPilot.id, story.checkpoint);
+        } catch {
+          storySaved = false;
+        }
+      }
       updateContinue();
       if (!signedIn) return;
       storyWrites = storyWrites.then(async () => {
@@ -205,7 +214,8 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
         : "";
       if (flight.story && flight.completed) {
         message.textContent = signedIn ? "Saving chapter checkpoint…"
-          : staticPreview ? "Chapter complete. The browser demo saves Flight Trial results."
+          : demoPilot ? (storySaved ? "Chapter checkpoint saved in this browser." : "Chapter complete. Checkpoint save failed.")
+            : staticPreview ? "Chapter complete. Choose a browser demo pilot to save checkpoints."
             : "Chapter complete. Sign in to save campaign progress.";
         if (signedIn) storyWrites.then(()=>{
           if (result === flight) message.textContent = storySaved ? "Chapter checkpoint saved." : "Chapter complete. Checkpoint save failed.";

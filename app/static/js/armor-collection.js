@@ -1,3 +1,4 @@
+import { activeDemoPilot, demoArmorCollection, equipDemoArmor } from "./demo-storage.js";
 import { createArmorPreview } from "./armor-preview.js";
 
 export function createArmorCollection(arena, catalog, collection, character, renderer, environment) {
@@ -9,6 +10,8 @@ export function createArmorCollection(arena, catalog, collection, character, ren
   const message = find("armor-message");
   const demo = find("armor-demos");
   const signIn = Boolean(arena.dataset.player);
+  const staticPreview = arena.dataset.static === "true";
+  const demoPilot = staticPreview ? activeDemoPilot() : null;
   const suits = [...catalog.suits, ...(catalog.exhibits || [])];
   const skins = new Map(catalog.skins.map(skin => [skin.id, skin]));
   const defaultIndex = suits.findIndex(item => item.id === catalog.defaultSuit);
@@ -25,6 +28,18 @@ export function createArmorCollection(arena, catalog, collection, character, ren
     achievements: [], savedFlights: 0
   };
   let previousScreenWasSuits = false;
+
+  function loadDemoCollection() {
+    try {
+      current = demoArmorCollection(demoPilot.id, catalog);
+      hasCollection = true;
+    } catch {
+      hasCollection = false;
+      message.textContent = "Browser demo progress could not be read.";
+    }
+  }
+
+  if (demoPilot) loadDemoCollection();
 
   for (const skin of skins.values()) {
     finishSelect.add(new Option(skin.name, skin.id));
@@ -69,7 +84,7 @@ export function createArmorCollection(arena, catalog, collection, character, ren
     const achievements = catalog.achievements.filter(item => current.achievements.includes(item.id));
     find("armor-achievements").textContent = achievements.map(item => item.name).join(" · ");
     equip.hidden = !available;
-    equip.disabled = saving || refreshing || !signIn || !hasCollection || !unlocked || equipped;
+    equip.disabled = saving || refreshing || !(signIn || demoPilot) || !hasCollection || !unlocked || equipped;
     equip.textContent = equipped ? "Equipped" : "Equip";
     const path = modelPath ? new URL(modelPath, new URL(arena.dataset.assetBase, location.href)).href : undefined;
     preview.show(path, available ? skin : undefined).catch(() => { message.textContent = "The armor preview could not load."; });
@@ -104,15 +119,19 @@ export function createArmorCollection(arena, catalog, collection, character, ren
     equip.disabled = true;
     message.textContent = "Equipping armor…";
     try {
-      const response = await fetch(arena.dataset.armorUrl, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-CSRF-Token": arena.dataset.csrf },
-        body: JSON.stringify({ suit, skin })
-      });
-      if (!response.ok) throw new Error("Armor update failed");
-      current = await response.json();
+      if (demoPilot) {
+        current = equipDemoArmor(demoPilot.id, catalog, suit, skin);
+      } else {
+        const response = await fetch(arena.dataset.armorUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-CSRF-Token": arena.dataset.csrf },
+          body: JSON.stringify({ suit, skin })
+        });
+        if (!response.ok) throw new Error("Armor update failed");
+        current = await response.json();
+      }
       applyEquipped();
-      message.textContent = "Armor equipped.";
+      message.textContent = demoPilot ? "Armor equipped for this browser demo pilot." : "Armor equipped.";
     } catch {
       message.textContent = "Could not equip this armor. Reopen Suits to refresh your collection.";
     } finally {
@@ -132,10 +151,16 @@ export function createArmorCollection(arena, catalog, collection, character, ren
         return;
       }
       previousScreenWasSuits = true;
+      message.textContent = demoPilot || signIn ? ""
+        : staticPreview ? "Choose a browser demo pilot to unlock finishes with saved Flight Trials."
+          : "Sign in and save Flight Checks to unlock finishes.";
+      if (demoPilot) {
+        loadDemoCollection();
+        applyEquipped();
+      }
       index = suits.findIndex(item => item.id === current.equipped.suit);
       if (index < 0) index = defaultIndex;
       selectedSkin = current.equipped.skin;
-      message.textContent = signIn ? "" : "Sign in and save Flight Checks to unlock finishes.";
       const ticket = ++refresh;
       refreshing = signIn && !saving;
       renderSelection();

@@ -28,7 +28,7 @@ function drawHistory() {
 
   try {
     const flights = readDemoFlights(pilot.id);
-    historyMessage.textContent = flights.length ? "Saved on this device for " + pilot.name + "."
+    historyMessage.textContent = flights.length ? pilot.name + " · " + flightCount(flights.length) + " saved in this browser."
       : pilot.name + " has no saved Flight Trial results in this browser.";
     for (const flight of flights) {
       const row = document.createElement("li");
@@ -39,6 +39,10 @@ function drawHistory() {
   } catch {
     historyMessage.textContent = "Browser history could not be read.";
   }
+}
+
+function flightCount(count) {
+  return count + (count === 1 ? " Flight Trial" : " Flight Trials");
 }
 
 function button(label, action) {
@@ -52,9 +56,22 @@ function button(label, action) {
 
 for (const pilot of DEMO_PILOTS) {
   const section = document.createElement("section");
+  section.className = "demo-pilot";
   const heading = document.createElement("h2");
   heading.textContent = pilot.name;
-  section.append(heading);
+  const summary = document.createElement("p");
+  try {
+    summary.textContent = flightCount(readDemoFlights(pilot.id).length) + " saved";
+  } catch {
+    summary.textContent = "Progress unavailable";
+  }
+  const play = button("Play as " + pilot.name, () => usePilot(pilot));
+  play.classList.add("primary");
+  const credentials = document.createElement("details");
+  const label = document.createElement("summary");
+  label.textContent = "Copy demo credentials";
+  credentials.append(label);
+  section.append(heading, summary, play, credentials);
   for (const [label, value] of [["Email", pilot.email], ["Password", pilot.password]]) {
     const line = document.createElement("p");
     const credential = document.createElement("code");
@@ -67,10 +84,13 @@ for (const pilot of DEMO_PILOTS) {
         status.textContent = "Select the credential text to copy it.";
       }
     });
-    line.append(label + " ", credential, copy);
-    section.append(line);
+    line.className = "demo-credential";
+    const field = document.createElement("span");
+    field.append(label, credential);
+    copy.setAttribute("aria-label", "Copy " + pilot.name + " " + label.toLowerCase());
+    line.append(field, copy);
+    credentials.append(line);
   }
-  section.append(button("Play as " + pilot.name, () => usePilot(pilot)));
   picker.append(section);
 }
 
