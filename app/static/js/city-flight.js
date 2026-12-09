@@ -5,7 +5,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { createPlayerPhysics, PHYSICS } from "./city-physics.js";
 import { createIronMan } from "./iron-man.js";
 import { createArmorCollection, fetchArmorCollection } from "./armor-collection.js";
-import { createFlightMenu } from "./flight-menu.js";
+import { createFlightMenu } from "./flight-menu.js?v=signin";
 import { createFlightCheck, LANDING_RADIUS } from "./flight-check.js";
 import { loadAuthoredMidtown } from "./midtown-authored.js";
 

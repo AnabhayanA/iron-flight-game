@@ -152,7 +152,7 @@ export function createArmorCollection(arena, catalog, collection, character, ren
       }
       previousScreenWasSuits = true;
       message.textContent = demoPilot || signIn ? ""
-        : staticPreview ? "Choose a browser demo pilot to unlock finishes with saved Flight Trials."
+        : staticPreview ? "Sign in to unlock finishes with saved Flight Trials."
           : "Sign in and save Flight Checks to unlock finishes.";
       if (demoPilot) {
         loadDemoCollection();

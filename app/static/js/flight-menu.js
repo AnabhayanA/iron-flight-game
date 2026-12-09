@@ -23,7 +23,10 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
   const staticPreview = arena.dataset.static === "true";
   const demoPilot = staticPreview ? activeDemoPilot() : null;
   const demoLink = find("demo-menu-link");
-  if (demoPilot && demoLink) demoLink.textContent = demoPilot.name + " · Browser Demo";
+  if (demoPilot && demoLink) {
+    demoLink.textContent = "My Account";
+    demoLink.href += "#account";
+  }
   let screen = "loading";
   let parent = "main";
   let mode = "free";
@@ -208,14 +211,14 @@ export function createFlightMenu(arena, { onPause, onStart, onScreen }) {
       save.disabled = !flight.completed || (!flight.runId && !localFlight);
       history.hidden = true;
       message.textContent = flight.completed && !flight.runId && !flight.encounter && !localFlight
-        ? staticPreview ? "Choose a browser demo pilot before starting another trial to save a result."
+        ? staticPreview ? "Sign in before starting another trial to save a result in this browser."
           : signedIn ? "The server could not start this run. Try another flight to save."
             : "Sign in before starting a flight to save it."
         : "";
       if (flight.story && flight.completed) {
         message.textContent = signedIn ? "Saving chapter checkpoint…"
           : demoPilot ? (storySaved ? "Chapter checkpoint saved in this browser." : "Chapter complete. Checkpoint save failed.")
-            : staticPreview ? "Chapter complete. Choose a browser demo pilot to save checkpoints."
+            : staticPreview ? "Chapter complete. Sign in to save future checkpoints in this browser."
             : "Chapter complete. Sign in to save campaign progress.";
         if (signedIn) storyWrites.then(()=>{
           if (result === flight) message.textContent = storySaved ? "Chapter checkpoint saved." : "Chapter complete. Checkpoint save failed.";

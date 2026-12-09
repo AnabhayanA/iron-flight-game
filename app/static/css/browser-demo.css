@@ -1,22 +1,5 @@
-.demo-panel { width: min(860px, 100%); padding: clamp(16px, 5vw, 52px); }
-.demo-header { margin: 1.5rem 0; }
-.demo-header h1 { margin-bottom: .6rem; }
-.demo-header > p:last-child { max-width: 63ch; color: var(--muted); }
-.demo-pilots { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .85rem; }
-.demo-pilot { border: 1px solid #52606b; border-top: 2px solid var(--gold); background: #141b24; padding: 1rem; }
-.demo-pilot h2, .demo-history h2 { margin: 0; font-size: 1.2rem; }
-.demo-pilot > p { margin: .2rem 0 .8rem; color: var(--muted); }
-.demo-pilot > button { width: 100%; text-align: center; }
-.demo-panel summary { cursor: pointer; color: var(--ink); }
-.demo-panel summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
-.demo-pilot details { margin-top: 1rem; }
-.demo-credential { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
-.demo-credential span { flex: 1; min-width: min(100%, 10rem); }
-.demo-credential code { display: block; overflow-wrap: anywhere; }
-.demo-credential button, .demo-history button { padding: .25rem .6rem; }
-.demo-manual { margin-top: 1rem; }
-.demo-manual form { margin-top: .65rem; }
-#demo-status:empty { margin: 0; }
-.demo-history { border-top: 1px solid #52606b; margin-top: 1.5rem; padding-top: 1rem; }
-.demo-history-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.demo-panel { width: min(520px, 100%); padding: clamp(16px, 5vw, 52px); }
+.demo-panel h1 { margin: 1rem 0 .6rem; }
+.demo-panel .menu-stack { max-width: none; }
+#demo-notice, #demo-history-message { color: var(--muted); }
 #demo-history-list { padding-left: 1.3rem; }

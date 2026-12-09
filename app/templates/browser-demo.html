@@ -3,38 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Browser Demo Pilots | Iron Flight</title>
+  <title>Sign In | Iron Flight</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/flight-menu.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/browser-demo.css') }}">
-  <script type="module" src="{{ url_for('static', filename='js/browser-demo.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/browser-demo.css', v=2) }}">
+  <script type="module" src="{{ url_for('static', filename='js/browser-demo.js', v=2) }}"></script>
 </head>
 <body class="player-view">
   <main class="player-panel demo-panel">
     <a class="back-link" id="demo-return" href="{{ request.script_root }}/">← Main Menu</a>
-    <header class="demo-header">
-      <p class="location-label">IRON FLIGHT <span aria-hidden="true">/</span> BROWSER DEMO</p>
-      <h1>Choose your pilot</h1>
-      <p>These are simulated profiles. Flight Trial results, armor finishes, and story checkpoints stay in this browser for each pilot.</p>
-    </header>
-    <div id="demo-picker" class="demo-pilots"></div>
-    <noscript>Enable JavaScript to choose a browser demo pilot.</noscript>
-    <details class="demo-manual">
-      <summary>Use an email and password instead</summary>
-      <form id="demo-login" class="menu-stack" method="post">
-        <label>Demo email <input type="email" name="email" required autocomplete="off"></label>
-        <label>Demo password <input type="password" name="password" required autocomplete="off"></label>
-        <button class="menu-button primary" type="submit">Use demo credentials</button>
-      </form>
-    </details>
-    <p id="demo-status" role="status"></p>
-    <section id="history" class="demo-history" aria-labelledby="demo-history-title">
-      <div class="demo-history-header">
-        <h2 id="demo-history-title">Browser Demo History</h2>
-        <button class="menu-button" id="demo-sign-out" type="button" hidden>Leave demo pilot</button>
-      </div>
+    <h1 id="demo-title">Sign In</h1>
+    <p id="demo-notice">Use the demo username and password from the <a href="https://anabhayana.github.io/is218-career-research/portfolio/projects/iron-flight/#iron-demo-title">Iron Flight portfolio</a>. Progress is saved in this browser only.</p>
+    <noscript>Enable JavaScript to sign in to the demo.</noscript>
+    <form id="demo-login" class="menu-stack" method="post">
+      <label>Username (email) <input type="email" name="email" autocomplete="username" required></label>
+      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="menu-button primary" type="submit">Sign In</button>
+    </form>
+    <section id="demo-account" hidden>
+      <p id="demo-account-name"></p>
+      <nav class="menu-stack" aria-label="Player account">
+        <a class="menu-button" id="demo-account-link" href="#account">My Account</a>
+        <a class="menu-button" id="demo-history-link" href="#history">Player History</a>
+        <button class="menu-button" id="demo-sign-out" type="button">Sign Out</button>
+      </nav>
+    </section>
+    <section id="history" aria-label="Saved Flight Trials" hidden>
       <p id="demo-history-message"></p>
       <ol id="demo-history-list"></ol>
     </section>
+    <p id="demo-status" role="status"></p>
   </main>
 </body>
 </html>

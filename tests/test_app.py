@@ -93,14 +93,15 @@ def test_pages_build_uses_repository_subpath(tmp_path):
     build(tmp_path, "/iron-flight-game")
 
     demo = (tmp_path / "demo" / "index.html").read_text(encoding="utf-8")
-    assert "simulated profiles" in demo
+    assert "Progress is saved in this browser only." in demo
+    assert 'name="email"' in demo and 'type="password"' in demo
     assert 'href="/iron-flight-game/"' in demo
-    assert 'src="/iron-flight-game/static/js/browser-demo.js"' in demo
+    assert 'src="/iron-flight-game/static/js/browser-demo.js?v=2"' in demo
     index = (tmp_path / "index.html").read_text(encoding="utf-8")
     city = (tmp_path / "city" / "index.html").read_text(encoding="utf-8")
     assert 'data-district="/iron-flight-game/static/midtown/district.json"' in index
     assert 'data-static="true"' in city
-    assert 'href="/iron-flight-game/demo/#history">Browser Demo History' in index
+    assert 'href="/iron-flight-game/demo/#history">Player History' in index
     entry, = (tmp_path / "static" / "js").glob("city-flight.*.js")
     assert f"/iron-flight-game/static/js/{entry.name}" in city
     assert entry.name in entry.with_name("city-flight.js").read_text(encoding="utf-8")

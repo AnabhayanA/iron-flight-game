@@ -70,8 +70,8 @@
           <button class="menu-button" type="button" data-mode="combat">Combat Training</button>
           <button class="menu-button" type="button" data-open="suits">Hall of Armor</button>
           {% if config.STATIC_PREVIEW %}
-          <a class="menu-button" id="demo-menu-link" href="{{ request.script_root }}/demo/">Browser Demo Pilots</a>
-          <a class="menu-button" href="{{ request.script_root }}/demo/#history">Browser Demo History</a>
+          <a class="menu-button" id="demo-menu-link" href="{{ request.script_root }}/demo/">Sign In</a>
+          <a class="menu-button" href="{{ request.script_root }}/demo/#history">Player History</a>
           {% else %}
           <a class="menu-button" href="{{ url_for('players.history') }}">Player History</a>
           <a class="menu-button" href="{{ url_for('players.account') }}">My Account</a>
@@ -190,9 +190,9 @@
         <p id="result-message" role="status"></p>
         <div class="menu-stack">
           <button class="menu-button primary" id="result-save" type="button">Save Result</button>
-          <a class="menu-button" id="result-history" href="{{ request.script_root + '/demo/#history' if config.STATIC_PREVIEW else url_for('players.history') }}" hidden>{{ 'Browser Demo History' if config.STATIC_PREVIEW else 'Player History' }}</a>
+          <a class="menu-button" id="result-history" href="{{ request.script_root + '/demo/#history' if config.STATIC_PREVIEW else url_for('players.history') }}" hidden>Player History</a>
           {% if config.STATIC_PREVIEW %}
-          <a class="menu-button" id="result-sign-in" href="{{ request.script_root }}/demo/">Choose a Browser Demo Pilot</a>
+          <a class="menu-button" id="result-sign-in" href="{{ request.script_root }}/demo/">Sign In to Save Future Runs</a>
           {% elif not g.player %}
           <a class="menu-button" id="result-sign-in" href="{{ url_for('players.sign_in') }}">Sign In to Save Future Runs</a>
           {% endif %}
